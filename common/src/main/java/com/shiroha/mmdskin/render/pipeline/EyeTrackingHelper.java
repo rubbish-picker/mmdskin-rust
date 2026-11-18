@@ -51,40 +51,21 @@ public final class EyeTrackingHelper {
             return;
         }
 
-        float camX = (float) mc.gameRenderer.getMainCamera().getPosition().x;
-        float camY = (float) mc.gameRenderer.getMainCamera().getPosition().y;
-        float camZ = (float) mc.gameRenderer.getMainCamera().getPosition().z;
+        double camX = mc.gameRenderer.getMainCamera().getPosition().x;
+        double camY = mc.gameRenderer.getMainCamera().getPosition().y;
+        double camZ = mc.gameRenderer.getMainCamera().getPosition().z;
 
-        float eyeX = (float) Mth.lerp(tickDelta, entity.xo, entity.getX());
-        float eyeY = (float) (Mth.lerp(tickDelta, entity.yo, entity.getY()) + entity.getEyeHeight());
-        float eyeZ = (float) Mth.lerp(tickDelta, entity.zo, entity.getZ());
+        double eyeX = Mth.lerp(tickDelta, entity.xo, entity.getX());
+        double eyeY = Mth.lerp(tickDelta, entity.yo, entity.getY()) + entity.getEyeHeight();
+        double eyeZ = Mth.lerp(tickDelta, entity.zo, entity.getZ());
 
-        float dx = camX - eyeX;
-        float dy = camY - eyeY;
-        float dz = camZ - eyeZ;
-
-        float yawRad = entityYaw * ((float) Math.PI / 180F);
-        float cosYaw = Mth.cos(yawRad);
-        float sinYaw = Mth.sin(yawRad);
-
-        float localX = dx * cosYaw + dz * sinYaw;
-        float localY = dy;
-        float localZ = -dx * sinYaw + dz * cosYaw;
-        float horizontalDist = Mth.sqrt(localX * localX + localZ * localZ);
-
-        float eyeAngleX = 0.0f;
-        float eyeAngleY = 0.0f;
-        if (horizontalDist > MIN_HORIZONTAL_DIST) {
-            eyeAngleX = (float) Math.atan2(-localY, horizontalDist);
-            eyeAngleY = (float) Math.atan2(localX, localZ);
-        }
-
-        eyeAngleX = Mth.clamp(eyeAngleX, -maxAngle, maxAngle);
-        eyeAngleY = Mth.clamp(eyeAngleY, -maxAngle, maxAngle);
+        var angles = EyeTrackingAngles.calculate(camX - eyeX, camY - eyeY, camZ - eyeZ,
+            entityYaw, Mth.rotLerp(tickDelta, entity.yHeadRotO, entity.yHeadRot),
+            entity.getXRot(), maxAngle);
 
         scenePort.setEyeTrackingEnabled(modelHandle, true);
         scenePort.setEyeMaxAngle(modelHandle, maxAngle);
-        scenePort.setEyeAngle(modelHandle, eyeAngleX, eyeAngleY);
+        scenePort.setEyeAngle(modelHandle, angles.pitch(), angles.yaw());
     }
 
     public static void disableEyeTracking(NativeScenePort scenePort, long modelHandle) {

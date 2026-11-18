@@ -25,6 +25,8 @@ public interface ModelInstance {
     default void setLayerLoop(long layer, boolean loop) {
     }
 
+    default void setLayerSpeed(long layer, float speed) {}
+
     void resetPhysics();
 
     long getModelHandle();

@@ -67,12 +67,13 @@ impl MmdRigidBodyData {
     pub fn from_pmx(pmx_rb: &PmxRigidBody, bone_global_transform: Option<Mat4>) -> Self {
         let physics_mode = PhysicsMode::from(pmx_rb.mode);
 
-        // 欧拉角 → 四元数（Y-X-Z 顺序，与 babylon-mmd FromEulerAngles 一致）
+        // Match Bullet setEulerZYX(x, y, z): Rz * Ry * Rx. glam names
+        // intrinsic sequences, so the equivalent call takes z, y, x.
         let rotation = Quat::from_euler(
-            glam::EulerRot::YXZ,
-            pmx_rb.rotation[1], // Y
-            pmx_rb.rotation[0], // X
-            pmx_rb.rotation[2], // Z
+            glam::EulerRot::ZYX,
+            pmx_rb.rotation[2],
+            pmx_rb.rotation[1],
+            pmx_rb.rotation[0],
         );
 
         let position = Vec3::new(pmx_rb.position[0], pmx_rb.position[1], pmx_rb.position[2]);
@@ -95,6 +96,8 @@ impl MmdRigidBodyData {
             bone_index: pmx_rb.bone_index,
             physics_mode,
             group: pmx_rb.group,
+            // Despite the parser field name, PMX stores the Bullet target mask directly.
+            // Matches Three.js MMDParser groupTarget -> MMDPhysics addRigidBody.
             group_mask: pmx_rb.un_collision_group_flag,
             body_offset_matrix,
             body_offset_matrix_inverse,
@@ -165,6 +168,13 @@ impl MmdRigidBodyData {
         result.w_axis.x = bone_position.x;
         result.w_axis.y = bone_position.y;
         result.w_axis.z = bone_position.z;
+        // PMX mode 2 retains the animated anchor. The collision body must occupy
+        // the same place as the rendered bone, including its rotated body offset.
+        // Otherwise hair collides at an old simulated position while its mesh is
+        // translated back to the head every frame.
+        if let Some(body) = &self.bullet_body {
+            body.set_transform(self.compute_body_matrix(result));
+        }
         result
     }
 }

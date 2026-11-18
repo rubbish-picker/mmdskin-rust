@@ -32,6 +32,8 @@ pub struct BoneSet {
 
     /// 子骨骼缓存（parent_index -> children_indices）
     children_cache: Vec<Vec<usize>>,
+    /// Reused traversal storage for parent-first physics propagation.
+    propagation_stack: Vec<usize>,
 
     /// 更新标志
     needs_hierarchy_update: bool,
@@ -51,6 +53,7 @@ impl BoneSet {
             skinning_matrices: Vec::new(),
             physics_bone_indices: HashSet::new(),
             children_cache: Vec::new(),
+            propagation_stack: Vec::new(),
             needs_hierarchy_update: true,
             is_vrm: false,
         }
@@ -625,6 +628,32 @@ impl BoneSet {
             if parent_idx >= 0 {
                 let parent_global = self.links[parent_idx as usize].local_to_world;
                 self.links[idx].local_to_world = parent_global * self.links[idx].local_to_parent;
+            }
+        }
+    }
+
+    /// Apply physics parent-first. Mode-2 children retain their local anchor,
+    /// not the stale world position from before their parent was simulated.
+    pub fn apply_physics_transforms(&mut self, mut transform: impl FnMut(usize, Mat4) -> Option<Mat4>) {
+        self.propagation_stack.clear();
+        for i in (0..self.links.len()).rev() {
+            let parent = self.links[i].parent_index;
+            if parent < 0 || parent as usize >= self.links.len() {
+                self.propagation_stack.push(i);
+            }
+        }
+        while let Some(index) = self.propagation_stack.pop() {
+            let parent = self.links[index].parent_index;
+            if parent >= 0 && (parent as usize) < self.links.len() {
+                self.links[index].local_to_world = self.links[parent as usize].local_to_world
+                    * self.links[index].local_to_parent;
+            }
+            let animated = self.links[index].local_to_world;
+            if let Some(physical) = transform(index, animated) {
+                self.set_global_transform_physics(index, physical);
+            }
+            if let Some(children) = self.children_cache.get(index) {
+                self.propagation_stack.extend(children.iter().rev().copied());
             }
         }
     }

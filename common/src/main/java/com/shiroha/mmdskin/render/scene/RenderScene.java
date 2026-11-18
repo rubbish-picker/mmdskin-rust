@@ -19,11 +19,13 @@ public final class RenderScene {
     private final SceneType sceneType;
     private final boolean firstPerson;
     private final boolean mirror;
+    private final long frameId;
 
     private RenderScene(Builder builder) {
         this.sceneType = builder.sceneType;
         this.firstPerson = builder.firstPerson;
         this.mirror = builder.mirror;
+        this.frameId = builder.frameId;
     }
 
     public SceneType sceneType() {
@@ -42,6 +44,8 @@ public final class RenderScene {
         return sceneType == SceneType.WORLD;
     }
 
+    public long frameId() { return frameId; }
+
     public boolean isInventoryScene() {
         return sceneType == SceneType.INVENTORY;
     }
@@ -50,6 +54,9 @@ public final class RenderScene {
         private SceneType sceneType = SceneType.WORLD;
         private boolean firstPerson;
         private boolean mirror;
+        private long frameId = -1;
+
+        public Builder frameId(long frameId) { this.frameId = frameId; return this; }
 
         public Builder sceneType(SceneType sceneType) {
             this.sceneType = sceneType;

@@ -511,6 +511,10 @@ impl AnimationLayer {
         self.animation.as_ref().map(|a| a.max_frame()).unwrap_or(0)
     }
 
+    pub fn has_animation(&self) -> bool {
+        self.animation.is_some()
+    }
+
     /// 是否正在播放
     pub fn is_playing(&self) -> bool {
         matches!(

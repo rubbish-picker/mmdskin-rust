@@ -119,6 +119,7 @@ pub fn load_pmx<P: AsRef<Path>>(path: P) -> Result<MmdModel> {
             edge_scale: mat.edge_scale,
             texture_index: mat.texture_index,
             environment_index: mat.environment_index,
+            environment_blend_mode: mat.environment_blend_mode as u8,
             toon_index: match mat.toon {
                 mmd::pmx::material::Toon::Texture(idx) => idx,
                 mmd::pmx::material::Toon::Internal(idx) => -(idx as i32) - 1,
@@ -191,6 +192,79 @@ pub fn load_pmx<P: AsRef<Path>>(path: P) -> Result<MmdModel> {
         joints.push(j);
     }
 
+    // Model-owned simulation tuning shares the material profile. Keep PMX data
+    // intact on disk and use the same constraints in the GUI and in the world.
+    let profile_path = model_dir.join("rendering.json");
+    let mut physics_frame_rate = None;
+    if profile_path.exists() {
+        let profile: serde_json::Value = serde_json::from_reader(
+            BufReader::new(File::open(&profile_path).map_err(MmdError::Io)?),
+        ).map_err(|e| MmdError::PmxParse(format!("Invalid rendering.json: {e}")))?;
+        if let Some(value) = profile.pointer("/physics/frameRate") {
+            physics_frame_rate = Some(value.as_f64().filter(|v| v.is_finite() && (30.0..=240.0).contains(v))
+                .ok_or_else(|| MmdError::PmxParse("physics frameRate must be between 30 and 240".into()))? as f32);
+        }
+        if let Some(groups) = profile.pointer("/physics/groups").and_then(|v| v.as_object()) {
+            for joint in &mut joints {
+                let Some(body) = rigid_bodies.get(joint.rigid_body_b_index as usize) else { continue };
+                let Some(settings) = groups.get(&body.group.to_string()) else { continue };
+                let scale = settings.get("angularLimitScale").and_then(|v| v.as_f64()).unwrap_or(1.0);
+                if !scale.is_finite() || !(0.0..=1.0).contains(&scale) {
+                    return Err(MmdError::PmxParse("angularLimitScale must be between 0 and 1".into()));
+                }
+                let spring = settings.get("angularSpringFloor").and_then(|v| v.as_array());
+                if spring.is_some_and(|v| v.len() != 3) {
+                    return Err(MmdError::PmxParse("angularSpringFloor must contain three values".into()));
+                }
+                for axis in 0..3 {
+                    // lower > upper means a free axis in Bullet; never turn it
+                    // into a locked or limited one while scaling authored limits.
+                    if joint.rotation_min[axis] > joint.rotation_max[axis] { continue }
+                    joint.rotation_min[axis] *= scale as f32;
+                    joint.rotation_max[axis] *= scale as f32;
+                    if let Some(values) = spring {
+                        let stiffness = values[axis].as_f64().filter(|v| v.is_finite() && *v >= 0.0)
+                            .ok_or_else(|| MmdError::PmxParse("angularSpringFloor values must be nonnegative".into()))?;
+                        if joint.rotation_min[axis] < joint.rotation_max[axis] {
+                            joint.rotation_spring[axis] = joint.rotation_spring[axis].max(stiffness as f32);
+                        }
+                    }
+                }
+            }
+        }
+        if let Some(springs) = profile.pointer("/physics/jointSpringFloors").and_then(|v| v.as_object()) {
+            for joint in &mut joints {
+                let Some(values) = springs.get(&joint.local_name).and_then(|v| v.as_array()) else { continue };
+                if values.len() != 3 {
+                    return Err(MmdError::PmxParse("jointSpringFloors must contain three values".into()));
+                }
+                for axis in 0..3 {
+                    let stiffness = values[axis].as_f64().filter(|v| v.is_finite() && *v >= 0.0)
+                        .ok_or_else(|| MmdError::PmxParse("Invalid jointSpringFloors stiffness".into()))? as f32;
+                    if joint.rotation_min[axis] < joint.rotation_max[axis] {
+                        joint.rotation_spring[axis] = joint.rotation_spring[axis].max(stiffness);
+                    }
+                }
+            }
+        }
+        if let Some(offsets) = profile.pointer("/physics/jointAngleOffsets").and_then(|v| v.as_object()) {
+            for joint in &mut joints {
+                let Some(values) = offsets.get(&joint.local_name).and_then(|v| v.as_array()) else { continue };
+                if values.len() != 3 {
+                    return Err(MmdError::PmxParse("jointAngleOffsets must contain three radians".into()));
+                }
+                for axis in 0..3 {
+                    let offset = values[axis].as_f64().filter(|v| v.is_finite() && v.abs() < 3.14)
+                        .ok_or_else(|| MmdError::PmxParse("Invalid jointAngleOffsets angle".into()))? as f32;
+                    if joint.rotation_min[axis] <= joint.rotation_max[axis] {
+                        joint.rotation_min[axis] += offset;
+                        joint.rotation_max[axis] += offset;
+                    }
+                }
+            }
+        }
+    }
+
     // 初始化更新缓冲区
     let update_positions: Vec<Vec3> = vertices.iter().map(|v| v.position).collect();
     let update_normals: Vec<Vec3> = vertices.iter().map(|v| v.normal).collect();
@@ -198,6 +272,7 @@ pub fn load_pmx<P: AsRef<Path>>(path: P) -> Result<MmdModel> {
 
     let mut model = MmdModel::new();
     model.name = model_name;
+    model.physics_frame_rate = physics_frame_rate;
     model.vertices = vertices;
     model.indices = indices;
     model.weights = weights;

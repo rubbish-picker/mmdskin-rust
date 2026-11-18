@@ -15,7 +15,7 @@ public final class PlayerRenderHelper {
         MutableRenderPose params = new MutableRenderPose();
         ModelRenderProperties renderProperties = modelData.renderProperties();
         float vrBodyYaw = FirstPersonManager.vrRuntime().getBodyYawDegrees(player, tickDelta);
-        params.bodyYaw = Float.isFinite(vrBodyYaw) ? vrBodyYaw : player.yBodyRot;
+        params.bodyYaw = Float.isFinite(vrBodyYaw) ? vrBodyYaw : net.minecraft.util.Mth.rotLerp(tickDelta, player.yBodyRotO, player.yBodyRot);
         params.bodyPitch = 0.0f;
         params.translation.zero();
 

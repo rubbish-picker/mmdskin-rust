@@ -11,6 +11,11 @@ public interface NativeRenderBackendPort extends NativeModelPort, NativeModelLoa
 
     void setLayerLoop(long modelHandle, long layer, boolean loop);
 
+    void setLayerSpeed(long modelHandle, long layer, float speed);
+    String getMaterialRenderInfo(long modelHandle, int materialIndex);
+    String getMaterialSphereTexturePath(long modelHandle, int materialIndex);
+    String getMaterialToonTexturePath(long modelHandle, int materialIndex);
+
     void resetModelPhysics(long modelHandle);
 
     void setPhysicsEnabled(long modelHandle, boolean enabled);

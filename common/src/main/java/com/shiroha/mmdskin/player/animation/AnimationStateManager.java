@@ -21,6 +21,8 @@ public class AnimationStateManager {
 
     public static void updateAnimationState(AbstractClientPlayer player, ManagedModel model) {
         if (model.entityState().playCustomAnim) {
+            model.entityState().airborne.reset();
+            model.modelInstance().setLayerSpeed(0, 1);
             if (!model.entityState().playStageAnim) {
                 boolean local = isLocalPlayer(player);
                 if (local && shouldStopCustomAnimation(player)) {
@@ -38,19 +40,30 @@ public class AnimationStateManager {
     }
 
     private static void updateLayer0Animation(AbstractClientPlayer player, ManagedModel model) {
-        EntityAnimState.State target = resolveLayer0State(player);
+        boolean suspendAir = player.getHealth() <= 0 || player.isFallFlying() || player.isSleeping()
+                || player.isPassenger() || player.isInWater() || player.isInLava()
+                || player.onClimbable() || player.isVisuallyCrawling()
+                || player.getAbilities().flying || player.isSpectator();
+        AirborneAnimation.Phase air = model.entityState().airborne.update(player.tickCount,
+                player.onGround(), player.getDeltaMovement().y, suspendAir);
+        EntityAnimState.State target = resolveLayer0State(player, air);
         changeAnimationOnce(model, target, 0);
+        // Cadence belongs to the authored clip, including under speed/slowness effects.
+        model.modelInstance().setLayerSpeed(0, 1);
     }
 
-    private static EntityAnimState.State resolveLayer0State(AbstractClientPlayer player) {
+    private static EntityAnimState.State resolveLayer0State(AbstractClientPlayer player, AirborneAnimation.Phase air) {
         if (player.getHealth() == 0.0f) return EntityAnimState.State.Die;
         if (player.isFallFlying()) return EntityAnimState.State.ElytraFly;
         if (player.isSleeping()) return EntityAnimState.State.Sleep;
         if (player.isPassenger()) return resolveRidingState(player);
         if (player.isSwimming()) return EntityAnimState.State.Swim;
         if (player.onClimbable()) return resolveClimbingState(player);
-        if (player.isSprinting() && !player.isShiftKeyDown()) return EntityAnimState.State.Sprint;
         if (player.isVisuallyCrawling()) return resolveCrawlState(player);
+        if (air == AirborneAnimation.Phase.RISING) return EntityAnimState.State.Jump;
+        if (air == AirborneAnimation.Phase.FALLING) return EntityAnimState.State.Air;
+        if (air == AirborneAnimation.Phase.LANDING) return EntityAnimState.State.Land;
+        if (player.isSprinting() && !player.isShiftKeyDown() && hasMovement(player)) return EntityAnimState.State.Sprint;
         if (hasMovement(player)) return EntityAnimState.State.Walk;
         return EntityAnimState.State.Idle;
     }
@@ -153,7 +166,7 @@ public class AnimationStateManager {
     }
 
     private static boolean hasMovement(AbstractClientPlayer player) {
-        return player.getX() - player.xo != 0.0f || player.getZ() - player.zo != 0.0f;
+        return Locomotion.isMoving(player.getX() - player.xo, player.getZ() - player.zo);
     }
 
     private static boolean isLocalPlayer(AbstractClientPlayer player) {
@@ -173,7 +186,11 @@ public class AnimationStateManager {
                 || !Objects.equals(model.entityState().layerAnimationKeys[layer], animationKey)) {
             model.entityState().stateLayers[layer] = targetState;
             model.entityState().layerAnimationKeys[layer] = animationKey;
-            model.modelInstance().transitionAnim(model.animationLibrary().animation(animationKey), layer, TRANSITION_TIME);
+            boolean airborne = targetState == EntityAnimState.State.Jump
+                    || targetState == EntityAnimState.State.Air || targetState == EntityAnimState.State.Land;
+            if (layer == 0) model.modelInstance().setLayerLoop(0, !airborne);
+            model.modelInstance().transitionAnim(model.animationLibrary().animation(animationKey), layer,
+                    airborne ? 0.06f : TRANSITION_TIME);
         }
     }
 

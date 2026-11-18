@@ -52,6 +52,7 @@ public abstract class BaseModelInstance implements ModelInstance {
     protected final AtomicLong nativeUpdateRevision = new AtomicLong(0L);
     private boolean physicsStateInitialized = false;
     private boolean physicsEnabled = true;
+    private long lastPreviewFrame = -1;
 
     public void setVrActive(boolean active) { this.vrActive = active; }
 
@@ -69,6 +70,19 @@ public abstract class BaseModelInstance implements ModelInstance {
                        Vector3f entityTrans, float tickDelta, PoseStack mat,
                        int packedLight, RenderScene context) {
         if (model == 0 || !isReady()) return;
+
+        if (context != null && context.sceneType() == RenderScene.SceneType.GUI) {
+            applyPhysicsState(RuntimeConfigPortHolder.get().isPhysicsEnabled());
+            if (context.frameId() < 0 || lastPreviewFrame != context.frameId()) {
+                lastPreviewFrame = context.frameId();
+                backendPort().setHeadAngle(model, 0, 0, 0, false);
+                backendPort().setEyeAngle(model, 0, 0);
+                backendPort().setModelPositionAndYaw(model, 0, 0, 0, 0);
+                update();
+            }
+            doRenderModel(entityIn, entityYaw, entityPitch, entityTrans, mat, packedLight, context);
+            return;
+        }
 
         WorldRenderPolicy.Decision worldDecision = nonWorldDecision();
         if (context != null && context.isWorldScene()) {
@@ -90,7 +104,7 @@ public abstract class BaseModelInstance implements ModelInstance {
         if (worldDecision.shouldUpdate()) {
             update();
         }
-        doRenderModel(entityIn, entityYaw, entityPitch, entityTrans, mat, packedLight);
+        doRenderModel(entityIn, entityYaw, entityPitch, entityTrans, mat, packedLight, context);
     }
 
     @Override
@@ -106,6 +120,11 @@ public abstract class BaseModelInstance implements ModelInstance {
     @Override
     public void setLayerLoop(long layer, boolean loop) {
         if (model != 0) backendPort().setLayerLoop(model, layer, loop);
+    }
+
+    @Override
+    public void setLayerSpeed(long layer, float speed) {
+        if (model != 0) backendPort().setLayerSpeed(model, layer, speed);
     }
 
     @Override
@@ -168,7 +187,7 @@ public abstract class BaseModelInstance implements ModelInstance {
 
             update();
         }
-        doRenderModel(entityIn, entityYaw, entityPitch, entityTrans, mat, packedLight);
+        doRenderModel(entityIn, entityYaw, entityPitch, entityTrans, mat, packedLight, context);
     }
 
     protected boolean update() {
@@ -283,7 +302,8 @@ public abstract class BaseModelInstance implements ModelInstance {
     }
 
     protected abstract void doRenderModel(Entity entityIn, float entityYaw, float entityPitch,
-                                           Vector3f entityTrans, PoseStack mat, int packedLight);
+                                           Vector3f entityTrans, PoseStack mat, int packedLight,
+                                           RenderScene context);
 
     protected abstract void onUpdate(float deltaTime);
 

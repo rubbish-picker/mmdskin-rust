@@ -1,5 +1,6 @@
 package com.shiroha.mmdskin.render.pipeline;
 
+import com.shiroha.mmdskin.render.scene.RenderScene;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.LightLayer;
@@ -15,7 +16,12 @@ public final class LightingHelper {
 
     private static final LightData DEFAULT_LIGHT = new LightData(0, 15, 0, 1.0f);
 
-    public static LightData sampleLight(Entity entity, Minecraft mc) {
+    public static LightData sampleLight(Entity entity, Minecraft mc, RenderScene scene) {
+        // A preview has its own lighting, independent of the player's world location.
+        if (scene != null && (scene.sceneType() == RenderScene.SceneType.GUI
+                || scene.isInventoryScene() || scene.sceneType() == RenderScene.SceneType.ITEM)) {
+            return DEFAULT_LIGHT;
+        }
         if (mc.level == null) return DEFAULT_LIGHT;
         mc.level.updateSkyBrightness();
         int eyeHeight = (int) (entity.getEyeY() - entity.getBlockY());

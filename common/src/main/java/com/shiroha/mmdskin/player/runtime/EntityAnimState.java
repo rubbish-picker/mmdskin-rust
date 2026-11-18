@@ -27,7 +27,7 @@ public class EntityAnimState {
     };
 
     public enum State {
-        Idle("idle"), Walk("walk"), Sprint("sprint"), Air("air"),
+        Idle("idle"), Walk("walk"), Sprint("sprint"), Jump("jump"), Air("air"), Land("land"),
         OnClimbable("onClimbable"), OnClimbableUp("onClimbableUp"), OnClimbableDown("onClimbableDown"),
         Swim("swim"), Ride("ride"), Ridden("ridden"), Driven("driven"),
         Sleep("sleep"), ElytraFly("elytraFly"), Die("die"),
@@ -43,6 +43,7 @@ public class EntityAnimState {
 
     public enum AnimPhase { NONE, ENTERING, LOOPING, EXITING }
 
+    public final com.shiroha.mmdskin.player.animation.AirborneAnimation airborne = new com.shiroha.mmdskin.player.animation.AirborneAnimation();
     public boolean playCustomAnim;
     public boolean playStageAnim;
     public long rightHandMat;
@@ -75,6 +76,7 @@ public class EntityAnimState {
     }
 
     public void invalidateStateLayers() {
+        airborne.reset();
         for (int i = 0; i < stateLayers.length; i++) {
             stateLayers[i] = null;
             layerPhases[i] = AnimPhase.NONE;

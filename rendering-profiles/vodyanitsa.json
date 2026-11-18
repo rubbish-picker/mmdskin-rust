@@ -1,0 +1,952 @@
+{
+  "version": 1,
+  "headBone": "頭",
+  "physics": {
+    "groups": {
+      "3": {
+        "angularLimitScale": 0.15,
+        "angularSpringFloor": [
+          1200,
+          1200,
+          1200
+        ]
+      },
+      "4": {
+        "angularLimitScale": 0.25,
+        "angularSpringFloor": [
+          3000,
+          3000,
+          3000
+        ]
+      },
+      "5": {
+        "angularLimitScale": 0.3,
+        "angularSpringFloor": [
+          200,
+          200,
+          200
+        ]
+      },
+      "6": {
+        "angularLimitScale": 0.25,
+        "angularSpringFloor": [
+          80,
+          80,
+          80
+        ]
+      }
+    },
+    "jointAngleOffsets": {
+      "q_0_0": [
+        -0.0,
+        -0.0,
+        0.0
+      ],
+      "q_0_1": [
+        -0.0,
+        -0.0,
+        0.0
+      ],
+      "q_0_2": [
+        -0.0,
+        -0.0,
+        0.0
+      ],
+      "q_0_3": [
+        0.009632150683123213,
+        -0.017099381743315892,
+        0.08588485686628292
+      ],
+      "q_0_4": [
+        0.19958534806389835,
+        -0.06252048727226722,
+        0.2826238881439055
+      ],
+      "q_0_5": [
+        0.6420132044624373,
+        -0.07211910889854133,
+        0.3662584796650009
+      ],
+      "q_0_6": [
+        0.7570326337996602,
+        -0.036235337780306104,
+        0.20378141864779145
+      ],
+      "q_0_7": [
+        0.7958157143691867,
+        -0.01096913080613295,
+        0.06491399678931778
+      ],
+      "q_0_8": [
+        0.7958156908123252,
+        0.01096919865149214,
+        -0.06491417251069242
+      ],
+      "q_0_9": [
+        0.7570324717957447,
+        0.03623498696318727,
+        -0.2037818602629283
+      ],
+      "q_0_10": [
+        0.6420130944161043,
+        0.07211912527316135,
+        -0.3662585852114744
+      ],
+      "q_0_11": [
+        0.19958528356454538,
+        0.06252079475112017,
+        -0.28262382972951905
+      ],
+      "q_0_12": [
+        0.009632108955310416,
+        0.017099382688000476,
+        -0.08588483585051514
+      ],
+      "q_0_13": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "q_0_14": [
+        -0.0,
+        0.0,
+        -0.0
+      ]
+    },
+    "frameRate": 120,
+    "jointSpringFloors": {
+      "Bone_MetalA01_M": [
+        10000,
+        10000,
+        10000
+      ],
+      "Bone_PendantC01_R": [
+        10000,
+        10000,
+        10000
+      ],
+      "Bone_PendantB01_L": [
+        10000,
+        10000,
+        10000
+      ]
+    }
+  },
+  "materials": {
+    "颜": {
+      "type": "face",
+      "celLevels": 2,
+      "faceNormalFlatten": 0.7,
+      "faceTextureSoftening": 0,
+      "faceSkinColor": [
+        1,
+        0.94,
+        0.86
+      ],
+      "faceShadowColor": [
+        0.97,
+        0.83,
+        0.81
+      ],
+      "toonStrength": 0,
+      "shadowStrength": 0.32,
+      "outlineScale": 1.7,
+      "celThreshold": 0.18,
+      "celSoftness": 0.07,
+      "baseColorTint": [
+        1,
+        1,
+        0.97
+      ],
+      "outlineColor": [
+        0.65,
+        0.42,
+        0.32
+      ],
+      "outlineTextureMix": 0
+    },
+    "颜2": {
+      "type": "face",
+      "celLevels": 2,
+      "faceNormalFlatten": 0.7,
+      "faceTextureSoftening": 0,
+      "faceSkinColor": [
+        1,
+        0.94,
+        0.86
+      ],
+      "faceShadowColor": [
+        0.97,
+        0.83,
+        0.81
+      ],
+      "toonStrength": 0,
+      "shadowStrength": 0.32,
+      "outlineScale": 1.7,
+      "celThreshold": 0.18,
+      "celSoftness": 0.07,
+      "baseColorTint": [
+        1,
+        1,
+        0.97
+      ],
+      "outlineColor": [
+        0.65,
+        0.42,
+        0.32
+      ],
+      "outlineTextureMix": 0
+    },
+    "睫眉": {
+      "type": "eye",
+      "bangsReveal": 0.08,
+      "toonStrength": 0,
+      "outlineScale": 0
+    },
+    "目": {
+      "type": "eye",
+      "bangsReveal": 1,
+      "toonStrength": 0,
+      "outlineScale": 0,
+      "eyeShadeStrength": 0.12
+    },
+    "瞳": {
+      "type": "eye",
+      "bangsReveal": 1,
+      "toonStrength": 0,
+      "outlineScale": 0,
+      "eyeShadeStrength": 0.12
+    },
+    "目光": {
+      "type": "eye",
+      "toonStrength": 0,
+      "outlineScale": 0,
+      "opacity": 0.6
+    },
+    "目光2": {
+      "type": "eye",
+      "toonStrength": 0,
+      "outlineScale": 0,
+      "opacity": 0.7
+    },
+    "白目": {
+      "type": "eye",
+      "bangsReveal": 0.35,
+      "toonStrength": 0,
+      "outlineScale": 0
+    },
+    "口舌": {
+      "type": "eye",
+      "toonStrength": 0,
+      "outlineScale": 0
+    },
+    "齿": {
+      "type": "eye",
+      "toonStrength": 0,
+      "outlineScale": 0
+    },
+    "星目": {
+      "type": "eye",
+      "toonStrength": 0,
+      "outlineScale": 0
+    },
+    "照れ": {
+      "type": "eye",
+      "toonStrength": 0,
+      "outlineScale": 0
+    },
+    "前髮": {
+      "type": "hair",
+      "toonStrength": 0.15,
+      "shadowStrength": 0.58,
+      "sphereStrength": 0,
+      "outlineScale": 1.8,
+      "bangsOpacity": 0.9,
+      "specularStrength": 0.12,
+      "shadowColor": [
+        0.6,
+        0.72,
+        0.75
+      ],
+      "celThreshold": 0.28,
+      "celSoftness": 0.055,
+      "rimStrength": 0.65,
+      "baseColorTint": [
+        1.2,
+        1.1,
+        1.04
+      ],
+      "outlineColor": [
+        0.025,
+        0.025,
+        0.025
+      ],
+      "outlineTextureMix": 0,
+      "hairSpecularShift": -0.3,
+      "hairSpecularPower": 64,
+      "baseColorContrast": 1.3
+    },
+    "髮": {
+      "type": "hair",
+      "toonStrength": 0.15,
+      "shadowStrength": 0.58,
+      "sphereStrength": 0,
+      "outlineScale": 1.8,
+      "specularStrength": 0.12,
+      "shadowColor": [
+        0.6,
+        0.72,
+        0.75
+      ],
+      "celThreshold": 0.28,
+      "celSoftness": 0.055,
+      "rimStrength": 0.65,
+      "baseColorTint": [
+        1.2,
+        1.1,
+        1.04
+      ],
+      "outlineColor": [
+        0.025,
+        0.025,
+        0.025
+      ],
+      "outlineTextureMix": 0,
+      "hairSpecularShift": -0.3,
+      "hairSpecularPower": 64,
+      "baseColorContrast": 1.3
+    },
+    "髮+": {
+      "type": "hair",
+      "toonStrength": 0.15,
+      "shadowStrength": 0.58,
+      "sphereStrength": 0,
+      "outlineScale": 1.8,
+      "depthBias": -1,
+      "specularStrength": 0.12,
+      "shadowColor": [
+        0.6,
+        0.72,
+        0.75
+      ],
+      "celThreshold": 0.28,
+      "celSoftness": 0.055,
+      "rimStrength": 0.65,
+      "baseColorTint": [
+        1.2,
+        1.1,
+        1.04
+      ],
+      "outlineColor": [
+        0.025,
+        0.025,
+        0.025
+      ],
+      "outlineTextureMix": 0,
+      "hairSpecularShift": -0.3,
+      "hairSpecularPower": 64,
+      "baseColorContrast": 1.3
+    },
+    "肌": {
+      "type": "skin",
+      "toonStrength": 0.08,
+      "shadowStrength": 0.35,
+      "outlineScale": 1.4,
+      "shadowColor": [
+        0.86,
+        0.7,
+        0.59
+      ],
+      "celThreshold": 0.12,
+      "celSoftness": 0.035,
+      "baseColorTint": [
+        1,
+        1,
+        0.97
+      ],
+      "outlineColor": [
+        0.58,
+        0.36,
+        0.27
+      ],
+      "outlineTextureMix": 0
+    },
+    "足": {
+      "type": "skin",
+      "toonStrength": 0.08,
+      "shadowStrength": 0.6,
+      "outlineScale": 1.4,
+      "shadowColor": [
+        0.8,
+        0.62,
+        0.54
+      ],
+      "celThreshold": 0.26,
+      "celSoftness": 0.035,
+      "baseColorTint": [
+        1,
+        1,
+        0.97
+      ],
+      "outlineColor": [
+        0.58,
+        0.36,
+        0.27
+      ],
+      "outlineTextureMix": 0
+    },
+    "尾_肌": {
+      "type": "skin",
+      "toonStrength": 0.08,
+      "shadowStrength": 0.6,
+      "outlineScale": 1.4,
+      "shadowColor": [
+        0.8,
+        0.62,
+        0.54
+      ],
+      "celThreshold": 0.26,
+      "celSoftness": 0.035,
+      "baseColorTint": [
+        1,
+        1,
+        0.97
+      ],
+      "outlineColor": [
+        0.58,
+        0.36,
+        0.27
+      ],
+      "outlineTextureMix": 0
+    },
+    "饰": {
+      "type": "metal",
+      "toonStrength": 0.16,
+      "shadowStrength": 0.6,
+      "sphereStrength": 0.25,
+      "specularStrength": 0.1,
+      "shadowColor": [
+        0.73,
+        0.8,
+        0.88
+      ],
+      "celThreshold": 0.4,
+      "celSoftness": 0.04,
+      "normalStrength": 0.12,
+      "outlineColor": [
+        0.035,
+        0.03,
+        0.028
+      ],
+      "outlineTextureMix": 0,
+      "outlineScale": 1.4,
+      "outlineEnabled": true
+    },
+    "饰2": {
+      "type": "metal",
+      "toonStrength": 0.16,
+      "shadowStrength": 0.6,
+      "sphereStrength": 0.25,
+      "specularStrength": 0.1,
+      "normalTexture": "normalmap/Avatar_Girl_Catalyst_Vodyanitsa_Tex_Body01_Normalmap.png",
+      "normalEncoding": "rg",
+      "normalStrength": 0.12,
+      "normalGreenSign": -1,
+      "shadowColor": [
+        0.73,
+        0.8,
+        0.88
+      ],
+      "celThreshold": 0.4,
+      "celSoftness": 0.04,
+      "outlineColor": [
+        0.035,
+        0.03,
+        0.028
+      ],
+      "outlineTextureMix": 0,
+      "outlineScale": 1.4,
+      "outlineEnabled": true
+    },
+    "珠": {
+      "type": "metal",
+      "toonStrength": 0.16,
+      "shadowStrength": 0.6,
+      "sphereStrength": 0.25,
+      "specularStrength": 0.1,
+      "shadowColor": [
+        0.73,
+        0.8,
+        0.88
+      ],
+      "celThreshold": 0.4,
+      "celSoftness": 0.04,
+      "normalStrength": 0.12,
+      "outlineColor": [
+        0.035,
+        0.03,
+        0.028
+      ],
+      "outlineTextureMix": 0,
+      "outlineScale": 1.4,
+      "outlineEnabled": true
+    },
+    "宝石": {
+      "type": "metal",
+      "toonStrength": 0.16,
+      "shadowStrength": 0.6,
+      "sphereStrength": 0.25,
+      "specularStrength": 0.1,
+      "normalTexture": "normalmap/Avatar_Girl_Catalyst_Vodyanitsa_Tex_Body01_Normalmap.png",
+      "normalEncoding": "rg",
+      "normalStrength": 0.12,
+      "normalGreenSign": -1,
+      "shadowColor": [
+        0.73,
+        0.8,
+        0.88
+      ],
+      "celThreshold": 0.4,
+      "celSoftness": 0.04,
+      "outlineColor": [
+        0.035,
+        0.03,
+        0.028
+      ],
+      "outlineTextureMix": 0,
+      "outlineScale": 1.4,
+      "outlineEnabled": true
+    },
+    "结晶": {
+      "type": "metal",
+      "toonStrength": 0.16,
+      "shadowStrength": 0.6,
+      "sphereStrength": 0.25,
+      "specularStrength": 0.1,
+      "normalTexture": "normalmap/Avatar_Girl_Catalyst_Vodyanitsa_Tex_Body01_Normalmap.png",
+      "normalEncoding": "rg",
+      "normalStrength": 0.12,
+      "normalGreenSign": -1,
+      "shadowColor": [
+        0.73,
+        0.8,
+        0.88
+      ],
+      "celThreshold": 0.4,
+      "celSoftness": 0.04,
+      "outlineColor": [
+        0.035,
+        0.03,
+        0.028
+      ],
+      "outlineTextureMix": 0,
+      "outlineScale": 1.4,
+      "outlineEnabled": true
+    },
+    "麦克风1": {
+      "type": "metal",
+      "toonStrength": 0.16,
+      "shadowStrength": 0.6,
+      "sphereStrength": 0.25,
+      "specularStrength": 0.1,
+      "normalTexture": "normalmap/Avatar_Girl_Catalyst_Vodyanitsa_Tex_Body01_Normalmap.png",
+      "normalEncoding": "rg",
+      "normalStrength": 0.12,
+      "normalGreenSign": -1,
+      "shadowColor": [
+        0.73,
+        0.8,
+        0.88
+      ],
+      "celThreshold": 0.4,
+      "celSoftness": 0.04,
+      "outlineColor": [
+        0.035,
+        0.03,
+        0.028
+      ],
+      "outlineTextureMix": 0,
+      "outlineScale": 1.4,
+      "outlineEnabled": true
+    },
+    "麦克风1宝石": {
+      "type": "metal",
+      "toonStrength": 0.16,
+      "shadowStrength": 0.6,
+      "sphereStrength": 0.25,
+      "specularStrength": 0.1,
+      "normalTexture": "normalmap/Avatar_Girl_Catalyst_Vodyanitsa_Tex_Body01_Normalmap.png",
+      "normalEncoding": "rg",
+      "normalStrength": 0.12,
+      "normalGreenSign": -1,
+      "shadowColor": [
+        0.73,
+        0.8,
+        0.88
+      ],
+      "celThreshold": 0.4,
+      "celSoftness": 0.04,
+      "outlineColor": [
+        0.035,
+        0.03,
+        0.028
+      ],
+      "outlineTextureMix": 0,
+      "outlineScale": 1.4,
+      "outlineEnabled": true
+    },
+    "麦克风2": {
+      "type": "metal",
+      "toonStrength": 0.16,
+      "shadowStrength": 0.6,
+      "sphereStrength": 0.25,
+      "specularStrength": 0.1,
+      "shadowColor": [
+        0.73,
+        0.8,
+        0.88
+      ],
+      "celThreshold": 0.4,
+      "celSoftness": 0.04,
+      "normalStrength": 0.12,
+      "outlineColor": [
+        0.035,
+        0.03,
+        0.028
+      ],
+      "outlineTextureMix": 0,
+      "outlineScale": 1.4,
+      "outlineEnabled": true
+    },
+    "尾_饰": {
+      "type": "metal",
+      "toonStrength": 0.16,
+      "shadowStrength": 0.6,
+      "sphereStrength": 0.25,
+      "specularStrength": 0.1,
+      "shadowColor": [
+        0.73,
+        0.8,
+        0.88
+      ],
+      "celThreshold": 0.4,
+      "celSoftness": 0.04,
+      "normalStrength": 0.12,
+      "outlineColor": [
+        0.035,
+        0.03,
+        0.028
+      ],
+      "outlineTextureMix": 0,
+      "outlineScale": 1.4,
+      "outlineEnabled": true
+    },
+    "尾_结晶": {
+      "type": "metal",
+      "toonStrength": 0.16,
+      "shadowStrength": 0.6,
+      "sphereStrength": 0.25,
+      "specularStrength": 0.1,
+      "shadowColor": [
+        0.73,
+        0.8,
+        0.88
+      ],
+      "celThreshold": 0.4,
+      "celSoftness": 0.04,
+      "normalStrength": 0.12,
+      "outlineColor": [
+        0.035,
+        0.03,
+        0.028
+      ],
+      "outlineTextureMix": 0,
+      "outlineScale": 1.4,
+      "outlineEnabled": true
+    },
+    "体": {
+      "type": "fabric",
+      "toonStrength": 0.16,
+      "shadowStrength": 0.8,
+      "sphereStrength": 0.18,
+      "normalTexture": "normalmap/Avatar_Girl_Catalyst_Vodyanitsa_Tex_Body01_Normalmap.png",
+      "normalEncoding": "rg",
+      "normalStrength": 0.25,
+      "normalGreenSign": -1,
+      "shadowColor": [
+        0.69,
+        0.67,
+        0.84
+      ],
+      "celThreshold": 0.45,
+      "celSoftness": 0.035,
+      "rimStrength": 0.65,
+      "baseColorTint": [
+        1,
+        1,
+        0.97
+      ]
+    },
+    "袖": {
+      "type": "fabric",
+      "toonStrength": 0.16,
+      "shadowStrength": 0.8,
+      "sphereStrength": 0.18,
+      "shadowColor": [
+        0.69,
+        0.67,
+        0.84
+      ],
+      "celThreshold": 0.45,
+      "celSoftness": 0.035,
+      "rimStrength": 0.65,
+      "baseColorTint": [
+        1,
+        1,
+        0.97
+      ]
+    },
+    "鞋": {
+      "type": "fabric",
+      "toonStrength": 0.16,
+      "shadowStrength": 0.8,
+      "sphereStrength": 0.18,
+      "normalTexture": "normalmap/Avatar_Girl_Catalyst_Vodyanitsa_Tex_Body01_Normalmap.png",
+      "normalEncoding": "rg",
+      "normalStrength": 0.25,
+      "normalGreenSign": -1,
+      "shadowColor": [
+        0.69,
+        0.67,
+        0.84
+      ],
+      "celThreshold": 0.45,
+      "celSoftness": 0.035,
+      "rimStrength": 0.65,
+      "baseColorTint": [
+        1,
+        1,
+        0.97
+      ]
+    },
+    "裙": {
+      "type": "fabric",
+      "toonStrength": 0.16,
+      "shadowStrength": 0.8,
+      "sphereStrength": 0.18,
+      "doubleSided": false,
+      "shadowColor": [
+        0.69,
+        0.67,
+        0.84
+      ],
+      "celThreshold": 0.45,
+      "celSoftness": 0.035,
+      "rimStrength": 0.65,
+      "baseColorTint": [
+        1,
+        1,
+        0.97
+      ]
+    },
+    "裙2": {
+      "type": "fabric",
+      "toonStrength": 0.16,
+      "shadowStrength": 0.8,
+      "sphereStrength": 0.18,
+      "normalTexture": "normalmap/Avatar_Girl_Catalyst_Vodyanitsa_Tex_Body01_Normalmap.png",
+      "normalEncoding": "rg",
+      "normalStrength": 0.25,
+      "normalGreenSign": -1,
+      "doubleSided": false,
+      "shadowColor": [
+        0.69,
+        0.67,
+        0.84
+      ],
+      "celThreshold": 0.45,
+      "celSoftness": 0.035,
+      "rimStrength": 0.65,
+      "baseColorTint": [
+        1,
+        1,
+        0.97
+      ]
+    },
+    "裙内": {
+      "type": "fabric",
+      "toonStrength": 0.16,
+      "shadowStrength": 0.8,
+      "sphereStrength": 0.18,
+      "shadowColor": [
+        0.69,
+        0.67,
+        0.84
+      ],
+      "celThreshold": 0.45,
+      "celSoftness": 0.035,
+      "rimStrength": 0.65,
+      "baseColorTint": [
+        1,
+        1,
+        0.97
+      ]
+    },
+    "裙2内": {
+      "type": "fabric",
+      "toonStrength": 0.16,
+      "shadowStrength": 0.8,
+      "sphereStrength": 0.18,
+      "normalTexture": "normalmap/Avatar_Girl_Catalyst_Vodyanitsa_Tex_Body01_Normalmap.png",
+      "normalEncoding": "rg",
+      "normalStrength": 0.25,
+      "normalGreenSign": -1,
+      "shadowColor": [
+        0.69,
+        0.67,
+        0.84
+      ],
+      "celThreshold": 0.45,
+      "celSoftness": 0.035,
+      "rimStrength": 0.65,
+      "baseColorTint": [
+        1,
+        1,
+        0.97
+      ]
+    },
+    "裙2+": {
+      "type": "fabric",
+      "toonStrength": 0.16,
+      "shadowStrength": 0.8,
+      "sphereStrength": 0.18,
+      "depthBias": -1,
+      "doubleSided": false,
+      "shadowColor": [
+        0.69,
+        0.67,
+        0.84
+      ],
+      "celThreshold": 0.45,
+      "celSoftness": 0.035,
+      "rimStrength": 0.65,
+      "baseColorTint": [
+        1,
+        1,
+        0.97
+      ]
+    },
+    "裙2内+": {
+      "type": "fabric",
+      "toonStrength": 0.16,
+      "shadowStrength": 0.8,
+      "sphereStrength": 0.18,
+      "depthBias": -1,
+      "shadowColor": [
+        0.69,
+        0.67,
+        0.84
+      ],
+      "celThreshold": 0.45,
+      "celSoftness": 0.035,
+      "rimStrength": 0.65,
+      "baseColorTint": [
+        1,
+        1,
+        0.97
+      ]
+    },
+    "裙饰": {
+      "type": "fabric",
+      "toonStrength": 0.16,
+      "shadowStrength": 0.8,
+      "sphereStrength": 0.18,
+      "shadowColor": [
+        0.69,
+        0.67,
+        0.84
+      ],
+      "celThreshold": 0.45,
+      "celSoftness": 0.035,
+      "rimStrength": 0.65,
+      "baseColorTint": [
+        1,
+        1,
+        0.97
+      ],
+      "outlineEnabled": true,
+      "outlineColor": [
+        0.035,
+        0.03,
+        0.028
+      ],
+      "outlineScale": 1.4,
+      "outlineTextureMix": 0
+    },
+    "裙饰2": {
+      "type": "fabric",
+      "toonStrength": 0.16,
+      "shadowStrength": 0.8,
+      "sphereStrength": 0.18,
+      "shadowColor": [
+        0.69,
+        0.67,
+        0.84
+      ],
+      "celThreshold": 0.45,
+      "celSoftness": 0.035,
+      "rimStrength": 0.65,
+      "baseColorTint": [
+        1,
+        1,
+        0.97
+      ],
+      "outlineEnabled": true,
+      "outlineColor": [
+        0.035,
+        0.03,
+        0.028
+      ],
+      "outlineScale": 1.4,
+      "outlineTextureMix": 0
+    },
+    "尾": {
+      "type": "fabric",
+      "toonStrength": 0.16,
+      "shadowStrength": 0.8,
+      "sphereStrength": 0.18,
+      "shadowColor": [
+        0.69,
+        0.67,
+        0.84
+      ],
+      "celThreshold": 0.45,
+      "celSoftness": 0.035,
+      "rimStrength": 0.65,
+      "baseColorTint": [
+        1,
+        1,
+        0.97
+      ]
+    },
+    "尾_裙": {
+      "type": "fabric",
+      "toonStrength": 0.16,
+      "shadowStrength": 0.8,
+      "sphereStrength": 0.18,
+      "shadowColor": [
+        0.69,
+        0.67,
+        0.84
+      ],
+      "celThreshold": 0.45,
+      "celSoftness": 0.035,
+      "rimStrength": 0.65,
+      "baseColorTint": [
+        1,
+        1,
+        0.97
+      ]
+    }
+  }
+}

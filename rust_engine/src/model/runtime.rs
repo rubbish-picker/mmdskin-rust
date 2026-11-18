@@ -124,6 +124,7 @@ pub struct MmdModel {
     // 物理系统
     physics: Option<MMDPhysics>,
     physics_enabled: bool,
+    pub(super) physics_frame_rate: Option<f32>,
     /// 骨骼变换缓冲区（避免每帧堆分配）
     physics_bone_transforms_buf: Vec<Mat4>,
 
@@ -270,6 +271,7 @@ impl MmdModel {
             model_transform: Mat4::IDENTITY,
             physics: None,
             physics_enabled: false,
+            physics_frame_rate: None,
             physics_bone_transforms_buf: Vec::new(),
             material_visible: Vec::new(),
             user_material_visible: Vec::new(),
@@ -1002,9 +1004,11 @@ impl MmdModel {
 
     /// 设置指定层的动画（新版多动画层接口）
     pub fn set_layer_animation(&mut self, layer_id: usize, animation: Option<Arc<VmdAnimation>>) {
-        // 如果这是第一个层且设置了动画，先评估第一帧
-        // 避免骨骼瞬间回到 T-pose 导致物理系统异常
-        if layer_id == 0 {
+        // Start bodies in the first animated pose, not in the PMX T-pose.
+        // Later action changes retain their physical momentum.
+        let first_base_animation = layer_id == 0 && !self.animation_layer_manager
+            .get_layer(0).is_some_and(|layer| layer.has_animation());
+        if first_base_animation {
             if let Some(ref anim) = animation {
                 self.initialize_animation();
                 anim.evaluate(0.0, &mut self.bone_manager, &mut self.morph_manager);
@@ -1012,6 +1016,14 @@ impl MmdModel {
                 self.update_node_animation(false);
                 self.update_node_animation(true);
                 self.end_animation();
+                if let Some(physics) = &mut self.physics {
+                    let count = self.bone_manager.bone_count();
+                    self.physics_bone_transforms_buf.resize(count, Mat4::IDENTITY);
+                    for i in 0..count {
+                        self.physics_bone_transforms_buf[i] = self.bone_manager.get_global_transform(i);
+                    }
+                    physics.initialize(&self.physics_bone_transforms_buf);
+                }
             }
         }
 
@@ -1332,7 +1344,7 @@ impl MmdModel {
 
     /// 设置眼球最大转动角度（弧度）
     pub fn set_eye_max_angle(&mut self, max_angle: f32) {
-        self.eye_max_angle = max_angle.clamp(0.1, 1.0); // 约 5.7° - 57°
+        self.eye_max_angle = max_angle.clamp(0.05, 1.0); // Match the Java model settings range.
     }
 
     /// 启用/禁用眼球追踪
@@ -2339,6 +2351,9 @@ impl MmdModel {
                 return false;
             }
         };
+        if let Some(fps) = self.physics_frame_rate {
+            physics.set_frame_rate(fps);
+        }
 
         // 收集骨骼变换（复用缓冲区）
         let bone_count = self.bone_manager.bone_count();
@@ -2419,19 +2434,11 @@ impl MmdModel {
         physics.step_simulation(delta_time);
 
         // 3. 同步物理结果回骨骼（复用内部缓冲区）
-        let dynamic_bone_transforms =
-            physics.get_dynamic_bone_transforms(&self.physics_bone_transforms_buf);
-
-        for &(bone_idx, transform) in dynamic_bone_transforms {
-            self.bone_manager
-                .set_global_transform_physics(bone_idx, transform);
-        }
+        physics.sync_bone_hierarchy(&mut self.bone_manager);
 
         let physics_bone_indices = physics.get_dynamic_bone_indices();
         self.bone_manager
             .set_physics_bone_indices(physics_bone_indices);
-        self.bone_manager
-            .update_non_physics_children(physics_bone_indices);
 
         // 归还所有权
         self.physics = Some(physics);
@@ -2459,9 +2466,11 @@ impl MmdModel {
                     PhysicsMode::PhysicsWithBone => "PhysicsWithBone",
                 };
                 let escaped_name = rb.name.replace('\\', "\\\\").replace('"', "\\\"");
+                let body_transform = rb.bullet_body.as_ref().map(|body| body.get_transform())
+                    .unwrap_or(rb.initial_transform);
                 info.push_str(&format!(
-                    "    {{\"index\": {}, \"name\": \"{}\", \"type\": \"{}\", \"bone\": {}, \"mass\": {:.3}}}",
-                    i, escaped_name, type_str, rb.bone_index, rb.mass
+                    "    {{\"index\": {}, \"name\": \"{}\", \"type\": \"{}\", \"bone\": {}, \"mass\": {:.3}, \"transform\": {:?}}}",
+                    i, escaped_name, type_str, rb.bone_index, rb.mass, body_transform.to_cols_array()
                 ));
                 if i < physics.rigid_bodies.len() - 1 {
                     info.push_str(",\n");

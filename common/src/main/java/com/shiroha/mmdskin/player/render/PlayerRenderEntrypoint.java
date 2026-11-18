@@ -17,6 +17,10 @@ public final class PlayerRenderEntrypoint {
             MultiBufferSource buffers,
             int packedLight,
             boolean isYsmActive) {
+        if (com.shiroha.mmdskin.api.CharacterPreviewApi.isActive()) {
+            return com.shiroha.mmdskin.api.CharacterPreviewApi.render(player, tickDelta, poseStack, packedLight)
+                    ? PlayerRenderAction.CANCEL : PlayerRenderAction.FALLTHROUGH;
+        }
         return PlayerMixinDelegate.handleRender(player, entityYaw, tickDelta, poseStack, buffers, packedLight, isYsmActive);
     }
 
@@ -25,6 +29,7 @@ public final class PlayerRenderEntrypoint {
             float tickDelta,
             PoseStack poseStack,
             int packedLight) {
+        if (com.shiroha.mmdskin.api.CharacterPreviewApi.isActive()) return;
         PlayerMixinDelegate.renderSceneModel(player, tickDelta, poseStack, packedLight);
     }
 }

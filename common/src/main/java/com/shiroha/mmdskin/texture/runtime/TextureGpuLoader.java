@@ -30,7 +30,7 @@ final class TextureGpuLoader {
             port.copyTextureData(buf, dataAddr, size);
             buf.rewind();
             uploadPixels(width, height, hasAlpha, buf);
-            configureTexture();
+            configureTexture(width, height);
             return buildTexture(texId, width, height, hasAlpha);
         } catch (RuntimeException | Error e) {
             deleteGlTexture(texId);
@@ -64,7 +64,7 @@ final class TextureGpuLoader {
         try {
             GL46C.glBindTexture(GL46C.GL_TEXTURE_2D, texId);
             uploadPixels(pre.width, pre.height, pre.hasAlpha, pre.pixelData());
-            configureTexture();
+            configureTexture(pre.width, pre.height);
             return buildTexture(texId, pre.width, pre.height, pre.hasAlpha);
         } catch (RuntimeException | Error e) {
             deleteGlTexture(texId);
@@ -100,9 +100,11 @@ final class TextureGpuLoader {
         }
     }
 
-    private static void configureTexture() {
-        GL46C.glTexParameteri(GL46C.GL_TEXTURE_2D, GL46C.GL_TEXTURE_MAX_LEVEL, 0);
-        GL46C.glTexParameteri(GL46C.GL_TEXTURE_2D, GL46C.GL_TEXTURE_MIN_FILTER, GL46C.GL_LINEAR);
+    private static void configureTexture(int width, int height) {
+        int levels = 31 - Integer.numberOfLeadingZeros(Math.max(width, height));
+        GL46C.glTexParameteri(GL46C.GL_TEXTURE_2D, GL46C.GL_TEXTURE_MAX_LEVEL, levels);
+        GL46C.glGenerateMipmap(GL46C.GL_TEXTURE_2D);
+        GL46C.glTexParameteri(GL46C.GL_TEXTURE_2D, GL46C.GL_TEXTURE_MIN_FILTER, GL46C.GL_LINEAR_MIPMAP_LINEAR);
         GL46C.glTexParameteri(GL46C.GL_TEXTURE_2D, GL46C.GL_TEXTURE_MAG_FILTER, GL46C.GL_LINEAR);
         GL46C.glBindTexture(GL46C.GL_TEXTURE_2D, 0);
     }
@@ -111,7 +113,12 @@ final class TextureGpuLoader {
         TextureRepository.Texture t = new TextureRepository.Texture();
         t.tex = texId;
         t.hasAlpha = hasAlpha;
-        t.vramSize = (long) w * h * (hasAlpha ? 4 : 3);
+        long pixels = 0;
+        for (int width = w, height = h;; width = Math.max(1, width / 2), height = Math.max(1, height / 2)) {
+            pixels += (long) width * height;
+            if (width == 1 && height == 1) break;
+        }
+        t.vramSize = pixels * (hasAlpha ? 4 : 3);
         return t;
     }
 }

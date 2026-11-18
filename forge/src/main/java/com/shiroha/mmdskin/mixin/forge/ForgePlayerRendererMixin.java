@@ -32,7 +32,8 @@ public abstract class ForgePlayerRendererMixin extends LivingEntityRenderer<Abst
                          MultiBufferSource vertexConsumers, int packedLight, CallbackInfo ci) {
         Minecraft minecraft = Minecraft.getInstance();
         boolean isLocalPlayer = minecraft.player != null && minecraft.player.getUUID().equals(player.getUUID());
-        if (isLocalPlayer && minecraft.options.getCameraType().isFirstPerson()
+        if (!com.shiroha.mmdskin.api.CharacterPreviewApi.isActive()
+                && isLocalPlayer && minecraft.options.getCameraType().isFirstPerson()
                 && !FirstPersonManager.shouldRenderFirstPerson() && !VRArmHider.isLocalPlayerInVR()) {
             FirstPersonManager.reset();
             return;

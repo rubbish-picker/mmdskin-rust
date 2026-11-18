@@ -21,6 +21,11 @@ public final class NativeRuntimeBridge implements
         PlatformCapabilityPort {
     private static final Logger logger = LogManager.getLogger();
 
+    public void setLayerSpeed(long model, long layer, float speed) { nativeFunc().SetLayerSpeed(model, layer, speed); }
+    public String getMaterialRenderInfo(long model, int index) { return nativeFunc().GetMaterialRenderInfo(model, index); }
+    public String getMaterialSphereTexturePath(long model, int index) { return nativeFunc().GetMaterialSpTex(model, index); }
+    public String getMaterialToonTexturePath(long model, int index) { return nativeFunc().GetMaterialToonTex(model, index); }
+
     private NativeFunc nativeFunc() {
         return NativeFunc.GetInst();
     }

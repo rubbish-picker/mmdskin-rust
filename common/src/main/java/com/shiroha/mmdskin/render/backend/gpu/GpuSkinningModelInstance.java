@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.shiroha.mmdskin.bridge.runtime.NativeRenderBackendPort;
 import com.shiroha.mmdskin.render.backend.BaseModelInstance;
+import com.shiroha.mmdskin.render.scene.RenderScene;
 import com.shiroha.mmdskin.render.material.ModelMaterial;
 import com.shiroha.mmdskin.render.shader.ShaderConstants;
 import com.shiroha.mmdskin.render.shader.SkinningComputeShader;
@@ -303,6 +304,8 @@ public class GpuSkinningModelInstance extends BaseModelInstance {
                 }
             }
 
+            com.shiroha.mmdskin.render.material.toon.ToonMaterialLoader.enrich(nativeBackend, model, modelDir, mats, textureKeys);
+
             lightMapMaterial = new ModelMaterial();
             String lightMapPath = modelDir + "/lightMap.png";
             TextureRepository.Texture lightMapTexture = TextureRepository.GetTexture(lightMapPath);
@@ -527,8 +530,8 @@ public class GpuSkinningModelInstance extends BaseModelInstance {
                                  float entityPitch,
                                  Vector3f entityTrans,
                                  PoseStack deliverStack,
-                                 int packedLight) {
-        GpuSkinningModelRenderer.render(this, entityIn, entityYaw, entityPitch, entityTrans, deliverStack);
+                                 int packedLight, RenderScene context) {
+        GpuSkinningModelRenderer.render(this, entityIn, entityYaw, entityPitch, entityTrans, deliverStack, context);
     }
 
     void updateLocation(int program) {
@@ -562,6 +565,8 @@ public class GpuSkinningModelInstance extends BaseModelInstance {
     long nativeModelHandle() {
         return model;
     }
+
+    java.nio.ByteBuffer materialMorphs() { return materialMorphResultsByteBuffer; }
 
     long nativeUpdateRevisionValue() {
         return getNativeUpdateRevision();

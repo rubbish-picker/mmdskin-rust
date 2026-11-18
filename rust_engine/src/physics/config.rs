@@ -22,7 +22,7 @@ pub struct PhysicsConfig {
     pub max_angular_velocity: f32,
     /// 是否启用关节
     pub joints_enabled: bool,
-    /// 运动学-动态碰撞过滤（解决头发穿透胸部抖动）
+    /// 过滤两个跟骨刚体之间的碰撞，保留动态头发/衣物与身体的碰撞
     pub kinematic_filter: bool,
     /// 调试日志
     pub debug_log: bool,

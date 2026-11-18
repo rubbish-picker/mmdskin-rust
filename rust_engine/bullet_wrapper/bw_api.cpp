@@ -88,7 +88,7 @@ static void bt_to_mat4(const btTransform& t, float* m) {
 
 /* ===== 物理世界 ===== */
 
-// 运动学-动态碰撞过滤回调（宽相阶段拦截，解决头发穿透胸部抖动）
+// Keep authored group masks. Only two bone-following bodies can skip collision.
 struct KinematicDynamicFilter : public btOverlapFilterCallback {
     bool needBroadphaseCollision(btBroadphaseProxy* proxy0, btBroadphaseProxy* proxy1) const override {
         bool collides = (proxy0->m_collisionFilterGroup & proxy1->m_collisionFilterMask) != 0;
@@ -101,7 +101,7 @@ struct KinematicDynamicFilter : public btOverlapFilterCallback {
 
         bool k0 = obj0->isKinematicObject();
         bool k1 = obj1->isKinematicObject();
-        if (k0 != k1) return false;
+        if (k0 && k1) return false;
 
         return true;
     }
@@ -125,6 +125,9 @@ BW_World* bw_world_create(float gravity_x, float gravity_y, float gravity_z) {
     w->solver     = new btSequentialImpulseConstraintSolver();
     w->world      = new btDiscreteDynamicsWorld(
         w->dispatcher, w->broadphase, w->solver, w->config);
+    // Dense PMX cloth rigs need more iterations than Bullet's ten-step default.
+    w->world->getSolverInfo().m_numIterations = 60;
+    w->world->getSolverInfo().m_splitImpulse = true;
     w->world->setGravity(btVector3(gravity_x, gravity_y, gravity_z));
     w->kinematicFilter = nullptr;
     g_alloc_worlds.fetch_add(1, std::memory_order_relaxed);
@@ -282,16 +285,22 @@ void bw_rigid_body_destroy(BW_RigidBody* rb) {
 void bw_rigid_body_get_transform(BW_RigidBody* rb, float* matrix4x4) {
     if (!rb || !matrix4x4) return;
     btRigidBody* body = (btRigidBody*)rb;
-    btTransform t;
-    body->getMotionState()->getWorldTransform(t);
-    bt_to_mat4(t, matrix4x4);
+    // Physics-to-bone synchronization must use the solved body transform.
+    // MotionState is an interpolated render pose; feeding it back into PMX mode 2
+    // bodies changes the next simulation step, especially on frames without a substep.
+    bt_to_mat4(body->getWorldTransform(), matrix4x4);
 }
 
 void bw_rigid_body_set_transform(BW_RigidBody* rb, const float* matrix4x4) {
     if (!rb || !matrix4x4) return;
     btRigidBody* body = (btRigidBody*)rb;
     btTransform t = mat4_to_bt(matrix4x4);
-    body->setWorldTransform(t);
+    if (!body->isKinematicObject()) {
+        body->setWorldTransform(t);
+        body->updateInertiaTensor();
+    }
+    // Bullet samples kinematic MotionState once per fixed step and computes its
+    // contact velocity. Updating the center of mass here bypasses that calculation.
     body->getMotionState()->setWorldTransform(t);
 }
 

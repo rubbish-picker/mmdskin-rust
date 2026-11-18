@@ -2,6 +2,7 @@
 
 mod animation_handle;
 mod model_handle;
+mod material_render;
 mod native_func;
 
 pub use animation_handle::AnimationHandle;

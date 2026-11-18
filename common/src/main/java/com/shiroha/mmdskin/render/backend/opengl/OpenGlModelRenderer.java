@@ -10,6 +10,7 @@ import com.shiroha.mmdskin.render.bootstrap.ClientRenderRuntime;
 import com.shiroha.mmdskin.render.shader.ToonShaderCpu;
 import com.shiroha.mmdskin.render.shader.ToonRenderHelper;
 import com.shiroha.mmdskin.render.pipeline.LightingHelper;
+import com.shiroha.mmdskin.render.scene.RenderScene;
 import com.shiroha.mmdskin.render.pipeline.RenderPerformanceProfiler;
 import com.shiroha.mmdskin.render.material.ModelMaterial;
 import com.shiroha.mmdskin.render.material.SubMeshDrawHelper;
@@ -30,9 +31,9 @@ final class OpenGlModelRenderer {
     }
 
     static void render(OpenGlModelInstance target, Entity entityIn, float entityYaw, float entityPitch,
-                       Vector3f entityTrans, PoseStack deliverStack, int packedLight) {
+                       Vector3f entityTrans, PoseStack deliverStack, RenderScene context) {
         Minecraft minecraft = Minecraft.getInstance();
-        LightingHelper.LightData light = LightingHelper.sampleLight(entityIn, minecraft);
+        LightingHelper.LightData light = LightingHelper.sampleLight(entityIn, minecraft, context);
         var workingQuat = target.workingQuaternion();
         var nativeBackend = target.nativeBackendPort();
         long modelHandle = target.nativeModelHandle();
@@ -493,13 +494,10 @@ final class OpenGlModelRenderer {
         RenderSystem.depthMask(false);
         GL46C.glCullFace(GL46C.GL_FRONT);
         RenderSystem.enableCull();
-        SubMeshDrawHelper.drawOutline(
-                target.subMeshDataBuf,
-                target.subMeshCount,
-                target.indexElementSize,
-                target.indexType,
-                materialId -> target.mats[materialId].tex == 0 ? missingTextureId : target.mats[materialId].tex,
-                (materialId, baseAlpha) -> effectiveOutlineAlpha(target, materialId, baseAlpha));
+        com.shiroha.mmdskin.render.material.toon.ToonMaterialRenderer.draw(
+                OpenGlModelInstance.toonShaderCpu, target.mats, target.subMeshDataBuf,
+                target.materialMorphs(), target.subMeshCount, target.indexElementSize,
+                target.indexType, target::effectiveMaterialAlpha, true);
         GL46C.glCullFace(GL46C.GL_BACK);
         RenderSystem.depthMask(true);
 
@@ -532,9 +530,12 @@ final class OpenGlModelRenderer {
 
         OpenGlModelInstance.toonShaderCpu.setProjectionMatrix(target.projMatBuff);
         OpenGlModelInstance.toonShaderCpu.setModelViewMatrix(target.modelViewMatBuff);
-        ToonRenderHelper.setupToonUniforms(OpenGlModelInstance.toonShaderCpu, lightIntensity, target.light0Direction);
+        ToonRenderHelper.setupToonUniforms(OpenGlModelInstance.toonShaderCpu, lightIntensity);
 
-        drawSubMeshes(target, minecraft);
+        com.shiroha.mmdskin.render.material.toon.ToonMaterialRenderer.draw(
+                OpenGlModelInstance.toonShaderCpu, target.mats, target.subMeshDataBuf,
+                target.materialMorphs(), target.subMeshCount, target.indexElementSize,
+                target.indexType, target::effectiveMaterialAlpha, false);
 
         if (posLoc != -1) GL46C.glDisableVertexAttribArray(posLoc);
         if (norLoc != -1) GL46C.glDisableVertexAttribArray(norLoc);

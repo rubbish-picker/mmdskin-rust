@@ -37,12 +37,18 @@ pub struct MMDPhysics {
     dynamic_bone_indices: HashSet<usize>,
     /// 动态骨骼变换结果缓冲区（复用内存）
     dynamic_bone_buf: Vec<(usize, Mat4)>,
+    body_for_bone: Vec<Option<usize>>,
 
     /// 上一帧模型世界位置（用于计算移动速度实现惯性）
     prev_model_position: Option<Vec3>,
+    prev_model_velocity: Vec3,
 }
 
 impl MMDPhysics {
+    pub fn set_frame_rate(&mut self, fps: f32) {
+        self.fps = fps;
+    }
+
     /// 创建新的物理世界（C++ OOM 时返回 None）
     pub fn new() -> Option<Self> {
         let config = get_config();
@@ -64,7 +70,9 @@ impl MMDPhysics {
             max_substep_count: config.max_substep_count,
             dynamic_bone_indices: HashSet::new(),
             dynamic_bone_buf: Vec::new(),
+            body_for_bone: Vec::new(),
             prev_model_position: None,
+            prev_model_velocity: Vec3::ZERO,
         })
     }
 
@@ -170,6 +178,14 @@ impl MMDPhysics {
         // 预分配动态骨骼缓冲区
         self.dynamic_bone_buf
             .reserve(self.dynamic_bone_indices.len());
+        self.body_for_bone = vec![None; bone_transforms.len()];
+        for (index, body) in self.rigid_bodies.iter().enumerate() {
+            if body.physics_mode != PhysicsMode::FollowBone && body.bone_index >= 0 {
+                if let Some(slot) = self.body_for_bone.get_mut(body.bone_index as usize) {
+                    *slot = Some(index);
+                }
+            }
+        }
 
         self.world.set_kinematic_filter(config.kinematic_filter);
 
@@ -225,9 +241,7 @@ impl MMDPhysics {
     ///
     /// 原理：物理在模型局部空间运行，角色世界移动对物理不可见。
     /// 第一步：同步 FollowBone 刚体到骨骼位置。
-    /// 第二步：计算模型世界速度，转换到物理空间后取反，
-    ///        对动态刚体施加 F = m * (-v_local) / dt，
-    ///        产生与移动方向相反的惯性力（头发/裙子自然后拽）。
+    /// 第二步：由速度变化计算惯性加速度。匀速移动不应每帧继续加速衣物。
     pub fn sync_bodies_with_model_velocity(
         &mut self,
         bone_transforms: &[Mat4],
@@ -245,19 +259,21 @@ impl MMDPhysics {
             Vec3::ZERO
         };
         self.prev_model_position = Some(curr_pos);
+        let velocity_delta = model_velocity - self.prev_model_velocity;
+        self.prev_model_velocity = model_velocity;
 
         // 第一步：同步运动学刚体位置
         self.sync_bodies(bone_transforms);
 
         // 第二步：给动态刚体施加惯性力
-        if config.inertia_strength > 0.0 && model_velocity.length_squared() > 1e-8 {
-            // 钳制世界速度（20 blocks/s 覆盖疾跑+速度药水，超出视为传送）
-            let speed_sq = model_velocity.length_squared();
+        if config.inertia_strength > 0.0 && velocity_delta.length_squared() > 1e-8 {
+            // Limit discontinuous velocity changes before converting to local acceleration.
+            let speed_sq = velocity_delta.length_squared();
             let max_speed = 20.0_f32;
             let world_vel = if speed_sq > max_speed * max_speed {
-                model_velocity * (max_speed / speed_sq.sqrt())
+                velocity_delta * (max_speed / speed_sq.sqrt())
             } else {
-                model_velocity
+                velocity_delta
             };
 
             // 世界速度 → 模型局部空间（R^T * v_world）
@@ -271,11 +287,8 @@ impl MMDPhysics {
                 local_vel.z * config.inertia_strength,
             );
 
-            // 最大加速度 = max_linear_velocity * physics_fps
-            // 确保单个物理子步内速度增量不超过 max_linear_velocity
-            let max_accel = config.max_linear_velocity * self.fps;
-
-            // F = m * v / dt，再钳制力大小防止衣服拉伸
+            // Apply the frame's velocity change once. A force would be discarded by
+            // Bullet on render frames with no fixed substep, making inertia FPS dependent.
             for rb_data in &self.rigid_bodies {
                 if rb_data.physics_mode == PhysicsMode::FollowBone {
                     continue;
@@ -283,14 +296,8 @@ impl MMDPhysics {
                 if let Some(ref body) = rb_data.bullet_body {
                     let mass = body.get_mass();
                     if mass > 0.0 {
-                        let mut force = inertia_vel * mass / dt;
-                        // 钳制力：限制加速度上限
-                        let max_force = max_accel * mass;
-                        let force_sq = force.length_squared();
-                        if force_sq > max_force * max_force {
-                            force *= max_force / force_sq.sqrt();
-                        }
-                        body.apply_central_force(force.x, force.y, force.z);
+                        let velocity = body.get_linear_velocity() + inertia_vel;
+                        body.set_linear_velocity(velocity.x, velocity.y, velocity.z);
                     }
                 }
             }
@@ -373,6 +380,8 @@ impl MMDPhysics {
     ///
     /// 在骨骼初始姿态确定后调用，将所有刚体设置到正确的初始位置（左手空间）。
     pub fn initialize(&mut self, bone_transforms: &[Mat4]) {
+        self.prev_model_position = None;
+        self.prev_model_velocity = Vec3::ZERO;
         for rb_data in &self.rigid_bodies {
             let bone_idx = rb_data.bone_index;
             if bone_idx < 0 || (bone_idx as usize) >= bone_transforms.len() {
@@ -393,6 +402,7 @@ impl MMDPhysics {
     /// 重置物理系统
     pub fn reset(&mut self) {
         self.prev_model_position = None;
+        self.prev_model_velocity = Vec3::ZERO;
         for rb_data in &self.rigid_bodies {
             if let Some(ref body) = rb_data.bullet_body {
                 body.set_transform(rb_data.initial_transform);
@@ -456,6 +466,21 @@ impl MMDPhysics {
     /// 获取动态骨骼索引集合的引用（构建时已预计算，零分配）
     pub fn get_dynamic_bone_indices(&self) -> &HashSet<usize> {
         &self.dynamic_bone_indices
+    }
+
+    pub fn sync_bone_hierarchy(&self, bones: &mut crate::skeleton::BoneSet) {
+        bones.apply_physics_transforms(|index, animated| {
+            let body_index = self.body_for_bone.get(index).copied().flatten()?;
+            let rb = &self.rigid_bodies[body_index];
+            let body = rb.bullet_body.as_ref()?;
+            let physical = match rb.physics_mode {
+                PhysicsMode::Physics => rb.compute_bone_matrix(body.get_transform()),
+                PhysicsMode::PhysicsWithBone => rb.compute_bone_matrix_rotation_only(
+                    body.get_transform(), super::inv_z(animated).w_axis.truncate()),
+                PhysicsMode::FollowBone => return None,
+            };
+            Some(super::inv_z(physical))
+        });
     }
 
     /// 获取 C++ 侧存活对象计数（调试用）

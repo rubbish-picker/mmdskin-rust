@@ -6,7 +6,6 @@ import com.mojang.blaze3d.vertex.BufferUploader;
 import com.shiroha.mmdskin.NativeFunc;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.TextureManager;
-import org.joml.Vector3f;
 import org.lwjgl.opengl.GL46C;
 
 /**
@@ -17,22 +16,7 @@ public class ToonRenderHelper {
     private static final ToonConfig toonConfig = ToonConfig.getInstance();
     private static final float ALPHA_CUTOFF = 0.1f;
 
-    public static void setupToonUniforms(ToonShaderBase shader, float lightIntensity, Vector3f lightDirection) {
-        float lightX = 0.35f;
-        float lightY = 0.85f;
-        float lightZ = -0.4f;
-        if (lightDirection != null) {
-            float lenSq = lightDirection.x * lightDirection.x
-                    + lightDirection.y * lightDirection.y
-                    + lightDirection.z * lightDirection.z;
-            if (lenSq > 1.0E-6f) {
-                float invLen = (float) (1.0 / Math.sqrt(lenSq));
-                lightX = lightDirection.x * invLen;
-                lightY = lightDirection.y * invLen;
-                lightZ = lightDirection.z * invLen;
-            }
-        }
-
+    public static void setupToonUniforms(ToonShaderBase shader, float lightIntensity) {
         shader.setSampler0(0);
         shader.setLightIntensity(lightIntensity);
         shader.setToonLevels(toonConfig.getToonLevels());
@@ -43,7 +27,9 @@ public class ToonRenderHelper {
             toonConfig.getShadowColorB()
         );
         shader.setSpecular(toonConfig.getSpecularPower(), toonConfig.getSpecularIntensity());
-        shader.setLightDirection(lightX, lightY, lightZ);
+        // Character-space key light: a front/upper key preserves the same material
+        // bands in previews, reflections and the world. World brightness still applies.
+        shader.setLightDirection(-0.5f, 1.25f, 1.0f);
         shader.setAlphaCutoff(ALPHA_CUTOFF);
     }
 

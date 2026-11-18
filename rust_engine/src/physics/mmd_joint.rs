@@ -25,7 +25,7 @@ impl MmdJointData {
     /// 从 PMX 关节数据创建 Bullet3 6DOF 弹簧约束
     ///
     /// 移植自 babylon-mmd buildPhysics() 关节部分。
-    /// 欧拉角使用 XYZ intrinsic（等价 saba btMatrix3x3::setEulerZYX）。
+    /// 欧拉角与 Bullet btMatrix3x3::setEulerZYX(x, y, z) 一致。
     pub fn from_pmx(
         pmx_joint: &PmxJoint,
         rb_a: &BulletRigidBody,
@@ -39,12 +39,12 @@ impl MmdJointData {
             pmx_joint.position[2],
         );
 
-        // XYZ intrinsic 欧拉角（与 saba btMatrix3x3::setEulerZYX 一致）
+        // Bullet setEulerZYX(x, y, z) builds Rz * Ry * Rx.
         let rotation = Quat::from_euler(
-            glam::EulerRot::XYZ,
-            pmx_joint.rotation[0], // X
-            pmx_joint.rotation[1], // Y
-            pmx_joint.rotation[2], // Z
+            glam::EulerRot::ZYX,
+            pmx_joint.rotation[2],
+            pmx_joint.rotation[1],
+            pmx_joint.rotation[0],
         );
 
         let joint_transform = Mat4::from_rotation_translation(rotation, position);

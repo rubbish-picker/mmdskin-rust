@@ -101,6 +101,8 @@ public class NativeFunc {
     public native void TransitionLayerTo(long model, long layer, long anim, float transitionTime);
 
     public native void SetLayerLoop(long model, long layer, boolean loop);
+    public native void SetLayerSpeed(long model, long layer, float speed);
+    public native String GetMaterialRenderInfo(long model, int index);
 
     public native boolean IsLayerAnimationFinished(long model, long layer);
 

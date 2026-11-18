@@ -107,3 +107,21 @@ tasks.named("sourcesJar").configure {
 test {
     useJUnitPlatform()
 }
+
+sourceSets {
+    preview {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+
+tasks.register('preparePreview') {
+    dependsOn tasks.named('previewClasses')
+    doLast {
+        def argsFile = layout.buildDirectory.file('preview/java.args').get().asFile
+        argsFile.parentFile.mkdirs()
+        def cp = sourceSets.preview.runtimeClasspath.asPath.replace('\\', '/')
+        argsFile.setText('-Dfile.encoding=UTF-8\n-classpath\n"' + cp + '"\n' +
+                'com.shiroha.mmdskin.preview.ModelPreview\n', 'UTF-8')
+    }
+}

@@ -4,6 +4,7 @@ import java.util.Locale;
 
 /** MMD 模型材质定义。 */
 public class ModelMaterial {
+    public com.shiroha.mmdskin.render.material.toon.ToonMaterialData toon;
     private static final String[] FACIAL_TOKENS = {
             "eye", "eyes", "eyeline", "eyelash", "eyelid", "iris", "pupil", "brow", "eyebrow",
             "mouth", "lip", "teeth", "tooth", "tongue", "gum", "lash", "highlight", "eyeshadow",
