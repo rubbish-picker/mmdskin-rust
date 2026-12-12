@@ -1,5 +1,7 @@
 
 .gradle/
+.lwjgl/
+/build-logs/
 build/
 out/
 bin/
