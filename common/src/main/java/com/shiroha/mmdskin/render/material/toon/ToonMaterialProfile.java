@@ -12,6 +12,7 @@ import java.util.Map;
 public final class ToonMaterialProfile {
     public int version = 1;
     public String headBone = "";
+    public HeadPerspective headPerspective;
     public Map<String, Style> materials = new LinkedHashMap<>();
 
     public static ToonMaterialProfile load(Path directory) {
@@ -41,7 +42,51 @@ public final class ToonMaterialProfile {
         return resolved;
     }
 
+    /** Optional projection settings, in native PMX units and head-local axes. */
+    public static final class HeadPerspective {
+        public String bone = "";
+        public String eligibilityTexture = "";
+        public int vertexCount;
+        public float equivalentFov = 50;
+        public float[] centerOffset = {0, 0, 0};
+        public float transitionStart = -3;
+        public float transitionEnd = -1.25f;
+        public float radiusStart = 4;
+        public float radiusEnd = 6;
+        public float[][] clipHull;
+
+        public boolean enabled() {
+            if (!Float.isFinite(equivalentFov) || equivalentFov < 0 || equivalentFov >= 175)
+                throw new IllegalArgumentException("headPerspective.equivalentFov must be in [0, 175)");
+            return equivalentFov > 0;
+        }
+
+        public void validate() {
+            enabled();
+            if (bone == null || bone.isBlank())
+                throw new IllegalArgumentException("headPerspective requires an explicit bone");
+            if (eligibilityTexture == null || eligibilityTexture.isBlank() || vertexCount <= 0)
+                throw new IllegalArgumentException("headPerspective requires an eligibilityTexture and vertexCount");
+            if (centerOffset == null || centerOffset.length != 3)
+                throw new IllegalArgumentException("headPerspective.centerOffset requires three native PMX coordinates");
+            for (float value : centerOffset) if (!Float.isFinite(value))
+                throw new IllegalArgumentException("headPerspective.centerOffset must be finite");
+            if (!Float.isFinite(transitionStart) || !Float.isFinite(transitionEnd) || transitionStart >= transitionEnd
+                    || !Float.isFinite(radiusStart) || !Float.isFinite(radiusEnd) || radiusStart < 0 || radiusStart >= radiusEnd)
+                throw new IllegalArgumentException("headPerspective transition and radius ranges must be finite and increasing");
+            if (clipHull == null || clipHull.length == 0)
+                throw new IllegalArgumentException("headPerspective requires a head-local clipHull");
+            for (float[] point : clipHull) {
+                if (point == null || point.length != 3)
+                    throw new IllegalArgumentException("headPerspective.clipHull points require three coordinates");
+                for (float component : point) if (!Float.isFinite(component))
+                    throw new IllegalArgumentException("headPerspective.clipHull must be finite");
+            }
+        }
+    }
+
     public static final class Style {
+        public RampSurface[] surfaces;
         public String type = "default";
         public String normalTexture = "";
         public String normalEncoding = "rgb";
@@ -76,6 +121,7 @@ public final class ToonMaterialProfile {
         public Float specularStrength;
         public float hairSpecularShift = 0.15f;
         public float hairSpecularPower = 96;
+        public float headPerspectiveWeight = 1;
 
         public int kind() {
             return switch (type) {

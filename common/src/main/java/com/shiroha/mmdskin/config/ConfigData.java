@@ -56,6 +56,7 @@ public class ConfigData {
     public float physicsFps = 60.0f;
     public int physicsMaxSubstepCount = 5;
     public float physicsInertiaStrength = 0.5f;
+    public boolean physicsCorrectWorldUnits = false;
     public float physicsMaxLinearVelocity = 20.0f;
     public float physicsMaxAngularVelocity = 20.0f;
     public boolean physicsJointsEnabled = true;

@@ -15,6 +15,7 @@ public final class ToonMaterialData {
     public transient int toonTexture;
     public transient int normalTexture;
     public transient ToonHeadPose headPose;
+    public transient ToonHeadPerspective headPerspective;
     public transient ToonMaterialProfile.Style style = new ToonMaterialProfile.Style();
 
     public static float morph(float base, ByteBuffer buffer, int material, int component) {

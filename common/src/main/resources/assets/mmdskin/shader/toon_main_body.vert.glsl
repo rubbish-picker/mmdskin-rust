@@ -13,6 +13,8 @@ out vec2 texCoord0;
 out vec3 viewNormal;
 out vec3 viewPos;
 out vec3 viewLightDir;
+uniform float ReflectionModelScale;
+out float reflectionHeight;
 
 void main() {
     // Position 和 Normal 已经是蒙皮后的数据（由 Rust 引擎计算）
@@ -25,6 +27,7 @@ void main() {
     viewPos = viewPosition.xyz;
     viewLightDir = normalize(normalMatrix * normalize(LightDir));
     texCoord0 = UV0;
+    reflectionHeight = max(Position.y * ReflectionModelScale, 0.0);
 
-    gl_Position = ProjMat * viewPosition;
+    gl_Position = toonHeadPerspective(Position, viewPosition, ProjMat * viewPosition);
 }

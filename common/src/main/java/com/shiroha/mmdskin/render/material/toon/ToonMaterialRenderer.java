@@ -1,6 +1,7 @@
 package com.shiroha.mmdskin.render.material.toon;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.shiroha.mmdskin.api.CharacterPreviewApi;
 import com.shiroha.mmdskin.render.shader.ToonShaderBase;
 import com.shiroha.mmdskin.render.material.ModelMaterial;
 import com.shiroha.mmdskin.render.material.SubMeshDrawHelper.AlphaResolver;
@@ -13,24 +14,40 @@ import java.util.Arrays;
 public final class ToonMaterialRenderer {
     private static final ToonFaceMask FACE_MASK = new ToonFaceMask();
     private static final ToonFaceMask RIM_DEPTH = new ToonFaceMask();
+    private static final ToonFaceMask BLOOM = new ToonFaceMask(true);
+    private static final ToonHalo HALO = new ToonHalo();
     private ToonMaterialRenderer() {}
 
     public static void releaseTargets() {
         FACE_MASK.dispose();
         RIM_DEPTH.dispose();
+        BLOOM.dispose();
+        HALO.dispose();
     }
 
     public static void draw(ToonShaderBase shader, ModelMaterial[] materials, ByteBuffer meshes,
                             ByteBuffer morphs, int count, int indexSize, int indexType,
                             AlphaResolver alphaResolver, boolean outline) {
+        draw(shader, materials, meshes, morphs, count, indexSize, indexType, alphaResolver, outline,
+                com.shiroha.mmdskin.api.CharacterPreviewApi.hasFixedPose());
+    }
+
+    public static void draw(ToonShaderBase shader, ModelMaterial[] materials, ByteBuffer meshes,
+                            ByteBuffer morphs, int count, int indexSize, int indexType,
+                            AlphaResolver alphaResolver, boolean outline, boolean panelPose) {
         ToonMaterialUniforms uniforms = outline ? shader.outlineMaterials : shader.mainMaterials;
+        uniforms.panelPose(outline && panelPose);
+        boolean reflecting = CharacterPreviewApi.isReflecting();
+        uniforms.reflection(reflecting, CharacterPreviewApi.reflectionFloor(), CharacterPreviewApi.reflectionStrength());
         int activeTexture = GL33C.glGetInteger(GL33C.GL_ACTIVE_TEXTURE);
         boolean depthMask = GL33C.glGetBoolean(GL33C.GL_DEPTH_WRITEMASK);
         boolean cull = GL33C.glIsEnabled(GL33C.GL_CULL_FACE);
         boolean polygonOffset = GL33C.glIsEnabled(GL33C.GL_POLYGON_OFFSET_FILL);
         float offsetFactor = GL33C.glGetFloat(GL33C.GL_POLYGON_OFFSET_FACTOR);
         float offsetUnits = GL33C.glGetFloat(GL33C.GL_POLYGON_OFFSET_UNITS);
-        int[] boundTextures = new int[6];
+        boolean authored = Arrays.stream(materials).anyMatch(m -> m.toon.style.surfaces != null);
+        boolean headPerspective = materials.length > 0 && materials[0].toon.headPerspective != null;
+        int[] boundTextures = new int[headPerspective ? 13 : authored ? 12 : 6];
         for (int unit = 0; unit < boundTextures.length; unit++) {
             GL33C.glActiveTexture(GL33C.GL_TEXTURE0 + unit);
             boundTextures[unit] = GL33C.glGetInteger(GL33C.GL_TEXTURE_BINDING_2D);
@@ -39,9 +56,28 @@ public final class ToonMaterialRenderer {
             var viewport = stack.mallocInt(4);
             GL33C.glGetIntegerv(GL33C.GL_VIEWPORT, viewport);
             uniforms.viewport(viewport.get(2), viewport.get(3));
+            // Bloom is the first model-geometry pass. All following passes share this snapshot.
+            if (!outline && materials.length > 0 && materials[0].toon.headPerspective != null)
+                materials[0].toon.headPerspective.update();
+            uniforms.headPerspectiveDepth(materials.length == 0 ? null : materials[0].toon.headPerspective);
+            if (authored) {
+                uniforms.bloomTexture();
+                if (!outline) {
+                    BLOOM.enabled = true;
+                    GL33C.glActiveTexture(GL33C.GL_TEXTURE10);
+                    GL33C.glBindTexture(GL33C.GL_TEXTURE_2D, 0);
+                    uniforms.bloomPass();
+                    int w = Math.max(1, viewport.get(2) / 4), h = Math.max(1, viewport.get(3) / 4);
+                    BLOOM.render(w, h, 0, () -> drawMeshes(uniforms, materials, meshes, morphs, count,
+                            indexSize, indexType, alphaResolver, false, false, false));
+                    BLOOM.bind(10);
+                    BLOOM.buildMipmaps();
+                    if (!reflecting) HALO.draw();
+                } else BLOOM.bind(10);
+            }
             if (!outline) {
                 if (materials.length > 0 && materials[0].toon.headPose != null) materials[0].toon.headPose.update();
-                RIM_DEPTH.enabled = shader.isRimLightEnabled() && Arrays.stream(materials).anyMatch(m -> m.toon.style.rim() > 0);
+                RIM_DEPTH.enabled = authored || (shader.isRimLightEnabled() && Arrays.stream(materials).anyMatch(m -> m.toon.style.rim() > 0));
                 uniforms.rimDepth(false);
                 if (RIM_DEPTH.enabled) {
                     GL33C.glActiveTexture(GL33C.GL_TEXTURE5);
@@ -111,7 +147,7 @@ public final class ToonMaterialRenderer {
             if (mask && style.bangsOpacity() < 1) continue;
             if (bangsDepth && style.bangsOpacity() >= 1) continue;
             boolean edgeEnabled = style.outlineEnabled != null ? style.outlineEnabled : material.toon.edgeEnabled;
-            if (outline && (!edgeEnabled || material.isFacialFeature() || style.outline() <= 0)) continue;
+            if (outline && (!edgeEnabled || (style.surfaces == null && material.isFacialFeature()) || style.outline() <= 0)) continue;
             if (!outline) {
                 boolean doubleSided = style.doubleSided != null ? style.doubleSided : meshes.get(offset + 17) != 0;
                 if (doubleSided) RenderSystem.disableCull(); else RenderSystem.enableCull();
@@ -122,8 +158,21 @@ public final class ToonMaterialRenderer {
                 GL33C.glEnable(GL33C.GL_POLYGON_OFFSET_FILL);
                 GL33C.glPolygonOffset(bias, bias);
             } else GL33C.glDisable(GL33C.GL_POLYGON_OFFSET_FILL);
-            GL33C.glDrawElements(GL33C.GL_TRIANGLES, meshes.getInt(offset + 8), indexType,
-                (long) meshes.getInt(offset + 4) * indexSize);
+            long first = (long) meshes.getInt(offset + 4) * indexSize;
+            int indices = meshes.getInt(offset + 8);
+            if (style.surfaces == null) {
+                uniforms.surface(null, 0);
+                GL33C.glDrawElements(GL33C.GL_TRIANGLES, indices, indexType, first);
+            } else {
+                int consumed = 0;
+                for (var surface : style.surfaces) {
+                    int size = Math.multiplyExact(surface.faces, 3);
+                    if (size > indices - consumed) throw new IllegalArgumentException("Surface exceeds PMX slot " + id);
+                    uniforms.surface(surface, style.outline());
+                    GL33C.glDrawElements(GL33C.GL_TRIANGLES, size, indexType, first + (long) consumed * indexSize);
+                    consumed += size;
+                }
+            }
         }
     }
 }

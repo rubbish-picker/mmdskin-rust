@@ -6,6 +6,10 @@ import java.nio.ByteBuffer;
 
 /** Nearest opaque surface classification and depth, isolated from Minecraft/Iris attachments. */
 public final class ToonFaceMask {
+    private final boolean bloom;
+    public ToonFaceMask() { this(false); }
+    public ToonFaceMask(boolean bloom) { this.bloom = bloom; }
+    public void buildMipmaps() { GL33C.glGenerateMipmap(GL33C.GL_TEXTURE_2D); }
     private int framebuffer, texture, depth, width, height;
     public boolean enabled;
 
@@ -68,9 +72,10 @@ public final class ToonFaceMask {
         dispose();
         framebuffer = GL33C.glGenFramebuffers(); texture = GL33C.glGenTextures(); depth = GL33C.glGenRenderbuffers();
         GL33C.glBindTexture(GL33C.GL_TEXTURE_2D, texture);
-        GL33C.glTexImage2D(GL33C.GL_TEXTURE_2D, 0, GL33C.GL_RG32F, w, h, 0, GL33C.GL_RG, GL33C.GL_FLOAT, (ByteBuffer) null);
-        GL33C.glTexParameteri(GL33C.GL_TEXTURE_2D, GL33C.GL_TEXTURE_MIN_FILTER, GL33C.GL_NEAREST);
-        GL33C.glTexParameteri(GL33C.GL_TEXTURE_2D, GL33C.GL_TEXTURE_MAG_FILTER, GL33C.GL_NEAREST);
+        GL33C.glTexImage2D(GL33C.GL_TEXTURE_2D, 0, bloom ? GL33C.GL_RGBA16F : GL33C.GL_RG32F,
+                w, h, 0, bloom ? GL33C.GL_RGBA : GL33C.GL_RG, GL33C.GL_FLOAT, (ByteBuffer) null);
+        GL33C.glTexParameteri(GL33C.GL_TEXTURE_2D, GL33C.GL_TEXTURE_MIN_FILTER, bloom ? GL33C.GL_LINEAR_MIPMAP_LINEAR : GL33C.GL_NEAREST);
+        GL33C.glTexParameteri(GL33C.GL_TEXTURE_2D, GL33C.GL_TEXTURE_MAG_FILTER, bloom ? GL33C.GL_LINEAR : GL33C.GL_NEAREST);
         GL33C.glTexParameteri(GL33C.GL_TEXTURE_2D, GL33C.GL_TEXTURE_WRAP_S, GL33C.GL_CLAMP_TO_EDGE);
         GL33C.glTexParameteri(GL33C.GL_TEXTURE_2D, GL33C.GL_TEXTURE_WRAP_T, GL33C.GL_CLAMP_TO_EDGE);
         GL33C.glBindRenderbuffer(GL33C.GL_RENDERBUFFER, depth);

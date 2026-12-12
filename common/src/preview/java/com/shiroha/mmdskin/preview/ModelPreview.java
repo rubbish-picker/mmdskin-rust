@@ -44,6 +44,8 @@ public final class ModelPreview {
     private boolean aa;
     private String framing;
     private Path profileFile;
+    private boolean fixedPanelPose;
+    private Matrix4f packageView, packageProjection;
 
     public static void main(String[] args) throws Exception {
         var options = new HashMap<String, String>();
@@ -60,6 +62,15 @@ public final class ModelPreview {
         profileFile = options.containsKey("--profile") ? Path.of(options.get("--profile")) : null;
         width = Integer.parseInt(options.getOrDefault("--width", framing.equals("reference") ? "2560" : "1000"));
         height = Integer.parseInt(options.getOrDefault("--height", framing.equals("reference") ? "1600" : "1400"));
+        if (options.containsKey("--cameras")) {
+            var cameras = com.google.gson.JsonParser.parseString(Files.readString(Path.of(options.get("--cameras"))));
+            var view = cameras.getAsJsonObject().getAsJsonObject("accepted").getAsJsonObject("views")
+                    .getAsJsonObject(options.getOrDefault("--view", "front"));
+            width = view.getAsJsonArray("native_px").get(0).getAsInt();
+            height = view.getAsJsonArray("native_px").get(1).getAsInt();
+            packageView = matrix(view.getAsJsonArray("world_to_camera_rows")).rotateX((float)(Math.PI / 2)).scale(.08f);
+            packageProjection = matrix(view.getAsJsonArray("projection_rows"));
+        }
         yaw = Float.parseFloat(options.getOrDefault("--yaw", "0"));
         aa = Boolean.parseBoolean(options.getOrDefault("--aa", "true"));
         boolean live = Boolean.parseBoolean(options.getOrDefault("--live", "false"));
@@ -103,6 +114,9 @@ public final class ModelPreview {
         Files.writeString(output.resolveSibling("morph-names.json"), gson.toJson(morphNames));
         Files.writeString(output.resolveSibling("bone-names.json"), engine.GetBoneNames(model));
         if (options.containsKey("--animation")) {
+            Path selected = Path.of(options.get("--animation"));
+            Path panel = directory.resolve("anims/character-panel.vmd");
+            fixedPanelPose = Files.isRegularFile(panel) && Files.mismatch(selected, panel) == -1;
             animation = engine.LoadAnimation(model, Path.of(options.get("--animation")).toAbsolutePath().toString());
             if (animation == 0) throw new IllegalStateException("Cannot load animation");
             engine.ChangeModelAnim(model, animation, 0);
@@ -178,10 +192,16 @@ public final class ModelPreview {
                     switch (method.getName()) {
                         case "getBoneNames" -> engine.GetBoneNames((long) args[0]);
                         case "getBoneCount" -> engine.GetBoneCount((long) args[0]);
+                        case "getVertexCount" -> engine.GetVertexCount((long) args[0]);
+                        case "copyBonePositionsToBuffer" -> engine.CopyBonePositionsToBuffer((long) args[0], (ByteBuffer) args[1]);
                         case "copySkinningMatricesToBuffer" -> engine.CopySkinningMatricesToBuffer((long) args[0], (ByteBuffer) args[1]);
                         default -> throw new UnsupportedOperationException(method.getName());
                     });
         var head = profile.headBone.isBlank() ? null : new ToonHeadPose(port, model, profile.headBone);
+        var headPerspective = ToonHeadPerspective.create(port, model, profile.headPerspective);
+        if (headPerspective != null)
+            headPerspective.eligibilityTexture(texture(ToonMaterialProfile.resolveTexture(directory,
+                    profile.headPerspective.eligibilityTexture).toString()));
         materials = new ModelMaterial[(int) engine.GetMaterialCount(model)];
         for (int i = 0; i < materials.length; i++) {
             var material = materials[i] = new ModelMaterial();
@@ -190,6 +210,8 @@ public final class ModelPreview {
             material.tex = texture(material.texturePath);
             var data = gson.fromJson(engine.GetMaterialRenderInfo(model, i), ToonMaterialData.class);
             data.style = profile.resolve(material.name, i); data.headPose = head;
+            data.headPerspective = headPerspective;
+            RampSurface.load(data.style, directory, this::texture);
             data.sphereTexture = texture(engine.GetMaterialSpTex(model, i));
             data.toonTexture = texture(engine.GetMaterialToonTex(model, i));
             if (!data.style.normalTexture.isBlank())
@@ -252,10 +274,19 @@ public final class ModelPreview {
         GL33C.glVertexAttribPointer(attribute, size, GL33C.GL_FLOAT, false, 0, 0);
     }
 
+    private static Matrix4f matrix(com.google.gson.JsonArray rows) {
+        float[] elements = new float[16];
+        for (int row = 0; row < 4; row++)
+            for (int col = 0; col < 4; col++)
+                elements[4 * col + row] = rows.get(row).getAsJsonArray().get(col).getAsFloat();
+        return new Matrix4f().set(elements);
+    }
+
     private void render() {
         GL33C.glBindFramebuffer(GL33C.GL_FRAMEBUFFER, outputFramebuffer);
         GL33C.glViewport(0, 0, width, height);
         GL33C.glClearColor(.09f, .22f, .38f, 1);
+        if (packageView != null) GL33C.glClearColor(30f/255,43f/255,59f/255,1);
         GL33C.glClear(GL33C.GL_COLOR_BUFFER_BIT | GL33C.GL_DEPTH_BUFFER_BIT);
         GL33C.glBindVertexArray(vao); GL33C.glBindBuffer(GL33C.GL_ELEMENT_ARRAY_BUFFER, indices);
         upload(positions, 0, 3, positionData, engine.GetPoss(model));
@@ -268,7 +299,8 @@ public final class ModelPreview {
         var modelView = new Matrix4f().translation(framing.equals("reference") ? .37f : 0,
                 framing.equals("reference") ? -11.31f : -10, -40).rotateY((float) Math.toRadians(yaw));
         FloatBuffer projectionData = MemoryUtil.memAllocFloat(16), modelViewData = MemoryUtil.memAllocFloat(16);
-        projection.get(projectionData); modelView.get(modelViewData);
+        (packageProjection == null ? projection : packageProjection).get(projectionData);
+        (packageView == null ? modelView : packageView).get(modelViewData);
         PreviewMultisampleTarget.Scope target = aa ? antialias.begin() : null;
         try {
             GL33C.glEnable(GL33C.GL_DEPTH_TEST); GL33C.glDepthFunc(GL33C.GL_LEQUAL);
@@ -282,14 +314,14 @@ public final class ModelPreview {
             shader.setRimLight(config.toonRimPower, config.toonRimIntensity);
             shader.setSpecular(config.toonSpecularPower, config.toonSpecularIntensity);
             ToonMaterialRenderer.draw(shader, materials, meshes, morphs, meshCount, indexSize, indexType,
-                    (id, alpha) -> alpha, false);
+                    (id, alpha) -> alpha, false, false);
             if (config.toonOutlineEnabled) {
                 shader.useOutline(); shader.setOutlineProjectionMatrix(projectionData); shader.setOutlineModelViewMatrix(modelViewData);
                 shader.setOutlineSampler0(0); shader.setOutlineAlphaCutoff(.1f); shader.setOutlineWidth(config.toonOutlineWidth);
                 shader.setOutlineColor(config.toonOutlineR, config.toonOutlineG, config.toonOutlineB);
                 GL33C.glCullFace(GL33C.GL_FRONT); RenderSystem.enableCull(); RenderSystem.depthMask(false);
                 ToonMaterialRenderer.draw(shader, materials, meshes, morphs, meshCount, indexSize, indexType,
-                        (id, alpha) -> alpha, true);
+                        (id, alpha) -> alpha, true, packageView != null && fixedPanelPose);
                 RenderSystem.depthMask(true); GL33C.glCullFace(GL33C.GL_BACK);
             }
         } finally {

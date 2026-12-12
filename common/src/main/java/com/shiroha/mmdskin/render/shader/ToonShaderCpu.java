@@ -8,10 +8,15 @@ import com.shiroha.mmdskin.util.AssetsUtil;
 public class ToonShaderCpu extends ToonShaderBase {
 
     private static final String MAIN_VERTEX_SHADER =
-            AssetsUtil.getAssetsAsString("shader/toon_main_body.vert.glsl");
+            withHeadPerspective("shader/toon_main_body.vert.glsl");
 
     private static final String OUTLINE_VERTEX_SHADER =
-            AssetsUtil.getAssetsAsString("shader/toon_outline_body.vert.glsl");
+            withHeadPerspective("shader/toon_outline_body.vert.glsl");
+
+    public static String withHeadPerspective(String path) {
+        return AssetsUtil.getAssetsAsString(path).replace("void main() {",
+                AssetsUtil.getAssetsAsString("shader/toon_head_perspective.glsl") + "\nvoid main() {");
+    }
 
     @Override
     protected String getMainVertexShader() {

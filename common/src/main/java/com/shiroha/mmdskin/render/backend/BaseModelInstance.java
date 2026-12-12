@@ -4,6 +4,7 @@ import com.shiroha.mmdskin.bridge.runtime.NativeRenderBackendPort;
 import com.shiroha.mmdskin.config.RuntimeConfigPortHolder;
 import com.shiroha.mmdskin.model.runtime.ModelInstance;
 import com.shiroha.mmdskin.render.scene.RenderScene;
+import com.shiroha.mmdskin.render.scene.ModelUpdateLifecycle;
 import com.shiroha.mmdskin.render.pipeline.LivingEntityModelStateHelper;
 import com.shiroha.mmdskin.render.pipeline.RenderPerformanceProfiler;
 import com.shiroha.mmdskin.render.policy.WorldRenderPolicy;
@@ -39,7 +40,9 @@ public abstract class BaseModelInstance implements ModelInstance {
     protected String modelDir;
     private String cachedModelName;
 
+    /** Monotonic System.nanoTime() timestamp in nanoseconds; retained for QA observation. */
     protected long lastUpdateTime = -1;
+    private boolean updateClockInitialized = false;
 
     protected final Quaternionf tempQuat = new Quaternionf();
 
@@ -53,6 +56,8 @@ public abstract class BaseModelInstance implements ModelInstance {
     private boolean physicsStateInitialized = false;
     private boolean physicsEnabled = true;
     private long lastPreviewFrame = -1;
+    private final ModelUpdateLifecycle updateLifecycle = new ModelUpdateLifecycle();
+    private float lastPhysicsPositionScale = Float.NaN;
 
     public void setVrActive(boolean active) { this.vrActive = active; }
 
@@ -72,13 +77,20 @@ public abstract class BaseModelInstance implements ModelInstance {
         if (model == 0 || !isReady()) return;
 
         if (context != null && context.sceneType() == RenderScene.SceneType.GUI) {
-            applyPhysicsState(RuntimeConfigPortHolder.get().isPhysicsEnabled());
+            applyPhysicsState(!context.fixedPose() && RuntimeConfigPortHolder.get().isPhysicsEnabled());
             if (context.frameId() < 0 || lastPreviewFrame != context.frameId()) {
                 lastPreviewFrame = context.frameId();
                 backendPort().setHeadAngle(model, 0, 0, 0, false);
                 backendPort().setEyeAngle(model, 0, 0);
                 backendPort().setModelPositionAndYaw(model, 0, 0, 0, 0);
-                update();
+                if (context.fixedPose() && !updateClockInitialized) {
+                    lastUpdateTime = System.nanoTime();
+                    updateClockInitialized = true;
+                    onUpdate(0);
+                    nativeUpdateRevision.incrementAndGet();
+                } else {
+                    update();
+                }
             }
             doRenderModel(entityIn, entityYaw, entityPitch, entityTrans, mat, packedLight, context);
             return;
@@ -102,7 +114,11 @@ public abstract class BaseModelInstance implements ModelInstance {
 
         applyPhysicsState(worldDecision.physicsEnabled());
         if (worldDecision.shouldUpdate()) {
-            update();
+            ModelUpdateLifecycle.Claim claim = updateLifecycle.claim(entityIn, context);
+            if (claim.updateAllowed()) {
+                if (claim.resetRequired()) resetPhysics();
+                update();
+            }
         }
         doRenderModel(entityIn, entityYaw, entityPitch, entityTrans, mat, packedLight, context);
     }
@@ -129,6 +145,8 @@ public abstract class BaseModelInstance implements ModelInstance {
 
     @Override
     public void resetPhysics() {
+        updateClockInitialized = false;
+        lastUpdateTime = -1;
         if (model != 0) backendPort().resetModelPhysics(model);
     }
 
@@ -172,7 +190,14 @@ public abstract class BaseModelInstance implements ModelInstance {
 
         applyPhysicsState(worldDecision.physicsEnabled());
 
-        if (worldDecision.shouldUpdate()) {
+        ModelUpdateLifecycle.Claim claim = worldDecision.shouldUpdate()
+                ? updateLifecycle.claim(entityIn, context) : new ModelUpdateLifecycle.Claim(false, false);
+        if (claim.updateAllowed()) {
+            float positionScale = LivingEntityModelStateHelper.physicsPositionScale(getModelName());
+            boolean changedUnits = Float.isFinite(lastPhysicsPositionScale)
+                    && Float.compare(lastPhysicsPositionScale, positionScale) != 0;
+            lastPhysicsPositionScale = positionScale;
+            if (claim.resetRequired() || changedUnits) resetPhysics();
             long syncTimer = RenderPerformanceProfiler.get().startTimer();
             LivingEntityModelStateHelper.syncModelState(
                     model,
@@ -191,16 +216,13 @@ public abstract class BaseModelInstance implements ModelInstance {
     }
 
     protected boolean update() {
-        long currentTime = System.currentTimeMillis();
-        if (lastUpdateTime < 0) {
-            lastUpdateTime = currentTime;
-            return false;
-        }
-
-        float deltaTime = (currentTime - lastUpdateTime) / 1000.0f;
+        long currentTime = System.nanoTime();
+        boolean firstUpdate = !updateClockInitialized;
+        float deltaTime = firstUpdate ? 0.0f : (float) ((currentTime - lastUpdateTime) * 1.0e-9);
         lastUpdateTime = currentTime;
+        updateClockInitialized = true;
 
-        if (deltaTime <= 0.0f) return false;
+        if (!firstUpdate && deltaTime <= 0.0f) return false;
         if (deltaTime > MAX_DELTA_TIME) deltaTime = MAX_DELTA_TIME;
 
         long updateTimer = RenderPerformanceProfiler.get().startTimer();

@@ -14,6 +14,7 @@ import com.shiroha.mmdskin.bridge.runtime.NativeTextureBridgeHolder;
 import com.shiroha.mmdskin.bridge.runtime.PlatformCapabilityPort;
 import com.shiroha.mmdskin.compat.vr.DefaultVrRuntimePort;
 import com.shiroha.mmdskin.config.PhysicsConfigSnapshot;
+import com.shiroha.mmdskin.config.ConfigManager;
 import com.shiroha.mmdskin.config.RuntimeConfigPort;
 import com.shiroha.mmdskin.config.RuntimeConfigPortHolder;
 import com.shiroha.mmdskin.expression.ExpressionApplicationService;
@@ -53,6 +54,18 @@ public final class ClientRenderRuntime {
         this.renderBackendRegistry = new RenderBackendRegistry(nativeRenderBackendPort, platformCapabilityPort, runtimeConfigPort);
         TextureRepository.Init();
         this.renderBackendRegistry.initialize();
+        // Native is loaded now; apply persisted settings before any model builds a physics world.
+        nativeRuntimePort.applyPhysicsConfig(new PhysicsConfigSnapshot(
+                ConfigManager.isPhysicsEnabled(),
+                ConfigManager.getPhysicsGravityY(),
+                ConfigManager.getPhysicsFps(),
+                ConfigManager.getPhysicsMaxSubstepCount(),
+                ConfigManager.getPhysicsInertiaStrength(),
+                ConfigManager.getPhysicsMaxLinearVelocity(),
+                ConfigManager.getPhysicsMaxAngularVelocity(),
+                ConfigManager.isPhysicsJointsEnabled(),
+                ConfigManager.isPhysicsKinematicFilter(),
+                ConfigManager.isPhysicsDebugLog()));
         NativeModelPort modelPort = (NativeModelPort) nativeRuntimePort;
         NativeModelLoadPort modelLoadPort = (NativeModelLoadPort) nativeRuntimePort;
         NativeModelQueryPort modelQueryPort = (NativeModelQueryPort) nativeRuntimePort;

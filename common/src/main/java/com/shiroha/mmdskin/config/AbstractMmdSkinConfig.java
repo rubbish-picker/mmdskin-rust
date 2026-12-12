@@ -44,6 +44,7 @@ public abstract class AbstractMmdSkinConfig implements ConfigManager.IConfigProv
     @Override public float getPhysicsFps() { return data.physicsFps; }
     @Override public int getPhysicsMaxSubstepCount() { return data.physicsMaxSubstepCount; }
     @Override public float getPhysicsInertiaStrength() { return data.physicsInertiaStrength; }
+    @Override public boolean isPhysicsCorrectWorldUnits() { return data.physicsCorrectWorldUnits; }
     @Override public float getPhysicsMaxLinearVelocity() { return data.physicsMaxLinearVelocity; }
     @Override public float getPhysicsMaxAngularVelocity() { return data.physicsMaxAngularVelocity; }
     @Override public boolean isPhysicsJointsEnabled() { return data.physicsJointsEnabled; }

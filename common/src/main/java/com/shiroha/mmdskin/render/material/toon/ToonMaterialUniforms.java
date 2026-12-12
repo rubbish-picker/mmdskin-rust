@@ -3,12 +3,23 @@ package com.shiroha.mmdskin.render.material.toon;
 import com.shiroha.mmdskin.render.material.ModelMaterial;
 import org.lwjgl.opengl.GL33C;
 import java.nio.ByteBuffer;
+import java.nio.FloatBuffer;
 import java.util.HashMap;
 import java.util.Map;
 
 /** Uniform locations belong to a program; resolve once, never once per draw. */
 public final class ToonMaterialUniforms {
     private final Map<String, Integer> locations = new HashMap<>();
+    private boolean panelPose;
+    private final float[] viewRowZ = {0, 0, 1, 0};
+    public void panelPose(boolean value) { panelPose = value; }
+    public void modelView(FloatBuffer matrix) {
+        viewRowZ[0] = matrix.get(2); viewRowZ[1] = matrix.get(6);
+        viewRowZ[2] = matrix.get(10); viewRowZ[3] = matrix.get(14);
+    }
+    public void headPerspectiveDepth(ToonHeadPerspective perspective) {
+        scalar("HeadPerspectiveNearDepth", perspective == null ? 0 : perspective.minimumDepth(viewRowZ));
+    }
 
     public ToonMaterialUniforms(int program) {
         for (String name : new String[]{"HasBaseTexture", "SphereTexture", "ToonTexture", "NormalTexture",
@@ -23,7 +34,14 @@ public final class ToonMaterialUniforms {
             "FaceTextureSoftening", "FaceSkinColor", "HasFaceShadowColor", "FaceShadowColor",
             "CelSoftness", "HasMaterialShadowColor", "MaterialShadowColor", "BaseColorTint",
             "HasMaterialOutlineColor", "MaterialOutlineColor", "OutlineTextureMix",
-            "HairSpecularShift", "HairSpecularPower", "BaseColorContrast"}) {
+            "HairSpecularShift", "HairSpecularPower", "BaseColorContrast", "SurfaceKind", "SurfaceAtlas",
+            "SurfaceDetail", "SurfaceCoverage", "EmissionMask", "CoverageMode", "SurfaceGamma",
+            "SurfaceSpec", "SurfaceEmission", "HullWidth", "SurfaceBloom", "HasPanelHull", "PanelHull",
+            "IsFloorReflection", "ReflectionFloor", "ReflectionStrength", "ReflectionModelScale",
+            "ReflectionFadeHeight", "ReflectionOpacity",
+            "HeadPerspectiveTanHalfFov", "HeadPerspectiveWeight", "HeadPerspectiveOrigin",
+            "HeadPerspectiveCenter", "HeadPerspectiveUp", "HeadPerspectiveRegion", "HeadPerspectiveEligibility",
+            "HeadPerspectiveNearDepth"}) {
             locations.put(name, GL33C.glGetUniformLocation(program, name));
         }
     }
@@ -33,9 +51,43 @@ public final class ToonMaterialUniforms {
     private void integer(String name, int value) { GL33C.glUniform1i(at(name), value); }
 
     public void transparencyPass(int pass) { integer("TransparencyPass", pass); }
+    public void reflection(boolean active, float floor, float strength) {
+        integer("IsFloorReflection", active ? 1 : 0);
+        scalar("ReflectionFloor", floor);
+        scalar("ReflectionStrength", strength);
+        scalar("ReflectionModelScale", com.shiroha.mmdskin.api.CharacterPreviewApi.reflectionModelScale());
+        scalar("ReflectionFadeHeight", com.shiroha.mmdskin.api.CharacterPreviewApi.reflectionFadeHeight());
+        scalar("ReflectionOpacity", com.shiroha.mmdskin.api.CharacterPreviewApi.reflectionOpacity());
+    }
+    public void surface(RampSurface surface, float width) {
+        integer("SurfaceKind", surface == null ? 0 : 1 + surface.kind.ordinal());
+        if (surface == null) return;
+        boolean panelHull = panelPose && surface.panelHullTexture != 0;
+        integer("HasPanelHull", panelHull ? 1 : 0);
+        if (panelHull) {
+            integer("PanelHull", 11);
+            GL33C.glActiveTexture(GL33C.GL_TEXTURE11);
+            GL33C.glBindTexture(GL33C.GL_TEXTURE_2D, surface.panelHullTexture);
+        }
+        scalar("HullWidth", width * .0625f);
+        scalar("SurfaceGamma", surface.gamma);
+        scalar("SurfaceEmission", surface.emission);
+        GL33C.glUniform3f(at("SurfaceSpec"), surface.exponent, surface.metallic, surface.nonmetallic);
+        integer("CoverageMode", surface.coverage != null ? 2 : surface.diffuseCoverage ? 1 : 0);
+        integer("SurfaceAtlas", 6);
+        integer("SurfaceDetail", 7);
+        integer("SurfaceCoverage", 8);
+        integer("EmissionMask", 9);
+        for (int i = 0; i < surface.textures.length; i++) {
+            GL33C.glActiveTexture(GL33C.GL_TEXTURE0 + (i >= 4 ? i + 2 : i));
+            GL33C.glBindTexture(GL33C.GL_TEXTURE_2D, surface.textures[i]);
+        }
+    }
     public void viewport(int width, int height) { GL33C.glUniform2f(at("ViewportSize"), width, height); }
     public void maskPass(boolean mask) { integer("MaskPass", mask ? 1 : 0); }
     public void rimDepthPass() { integer("MaskPass", 2); }
+    public void bloomPass() { integer("MaskPass", 3); }
+    public void bloomTexture() { integer("SurfaceBloom", 10); }
     public void rimDepth(boolean enabled) {
         integer("RimDepth", 5); integer("HasRimDepth", enabled ? 1 : 0);
     }
@@ -116,6 +168,20 @@ public final class ToonMaterialUniforms {
         scalar("RimDepthThreshold", ToonMaterialProfile.Style.bounded(style.rimDepthThreshold, .02f, .001f, 1));
         var head = data.headPose;
         GL33C.glUniform3f(at("HeadForward"), head == null ? 0 : head.x, head == null ? 0 : head.y, head == null ? 1 : head.z);
+        var projection = data.headPerspective;
+        scalar("HeadPerspectiveTanHalfFov", projection == null ? 0
+                : (float) Math.tan(Math.toRadians(projection.settings.equivalentFov) / 2));
+        scalar("HeadPerspectiveWeight", ToonMaterialProfile.Style.bounded(style.headPerspectiveWeight, 1, 0, 1));
+        if (projection != null) {
+            integer("HeadPerspectiveEligibility", 12);
+            GL33C.glActiveTexture(GL33C.GL_TEXTURE12);
+            GL33C.glBindTexture(GL33C.GL_TEXTURE_2D, projection.eligibilityTexture);
+            GL33C.glUniform3f(at("HeadPerspectiveOrigin"), projection.originX, projection.originY, projection.originZ);
+            GL33C.glUniform3f(at("HeadPerspectiveCenter"), projection.centerX, projection.centerY, projection.centerZ);
+            GL33C.glUniform3f(at("HeadPerspectiveUp"), projection.upX, projection.upY, projection.upZ);
+            var region = projection.settings;
+            GL33C.glUniform4f(at("HeadPerspectiveRegion"), region.transitionStart, region.transitionEnd, region.radiusStart, region.radiusEnd);
+        }
         scalar("MaterialShadow", style.shadow());
         scalar("MaterialSpecularStrength", style.specular());
         scalar("HairSpecularShift", ToonMaterialProfile.Style.bounded(style.hairSpecularShift, .15f, -1, 1));

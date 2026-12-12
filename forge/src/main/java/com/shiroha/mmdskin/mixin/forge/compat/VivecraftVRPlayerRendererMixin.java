@@ -6,6 +6,7 @@ import com.shiroha.mmdskin.forge.YsmCompat;
 import com.shiroha.mmdskin.player.runtime.FirstPersonManager;
 import com.shiroha.mmdskin.player.render.PlayerRenderEntrypoint;
 import com.shiroha.mmdskin.player.render.PlayerRenderAction;
+import com.shiroha.mmdskin.render.scene.InventoryRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -34,7 +35,9 @@ public abstract class VivecraftVRPlayerRendererMixin {
                                                            CallbackInfo ci) {
         Minecraft minecraft = Minecraft.getInstance();
         boolean isLocalPlayer = minecraft.player != null && minecraft.player.getUUID().equals(player.getUUID());
-        if (isLocalPlayer && minecraft.options.getCameraType().isFirstPerson()
+        if (!com.shiroha.mmdskin.api.CharacterPreviewApi.isActive()
+                && !InventoryRenderContext.isActive(player)
+                && isLocalPlayer && minecraft.options.getCameraType().isFirstPerson()
                 && !FirstPersonManager.shouldRenderFirstPerson()
                 && !VRArmHider.isLocalPlayerInVR()) {
             FirstPersonManager.reset();

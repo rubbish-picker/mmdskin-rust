@@ -39,6 +39,7 @@ public final class FirstPersonManager {
     private static float cachedModelScale = 1.0f;
     private static long trackedModelHandle = 0;
     private static boolean activeDesktopFirstPerson = false;
+    private static final ThreadLocal<Long> inventoryMaskModel = new ThreadLocal<>();
     private static boolean activeVrEyeCamera = false;
     private static final float[] eyeBonePos = new float[3];
     private static boolean eyeBoneValid = false;
@@ -122,6 +123,27 @@ public final class FirstPersonManager {
             clearEyeBoneState();
         }
         updateVrModelRootOffset(player, tickDelta);
+    }
+
+    /** Draw a complete inventory model without changing the world's eye/camera state. */
+    public static void renderInventory(long modelHandle, Runnable rendering) {
+        Long previousMaskModel = inventoryMaskModel.get();
+        boolean restoreFirstPersonMask = modelHandle != 0 && modelHandle == trackedModelHandle && activeDesktopFirstPerson
+                && (previousMaskModel == null || previousMaskModel.longValue() != modelHandle);
+        try {
+            if (restoreFirstPersonMask) {
+                inventoryMaskModel.set(modelHandle);
+                modelPort.setFirstPersonMode(modelHandle, false);
+            }
+            rendering.run();
+        } finally {
+            try {
+                if (restoreFirstPersonMask) modelPort.setFirstPersonMode(modelHandle, true);
+            } finally {
+                if (previousMaskModel == null) inventoryMaskModel.remove();
+                else inventoryMaskModel.set(previousMaskModel);
+            }
+        }
     }
 
     public static boolean isActive() {

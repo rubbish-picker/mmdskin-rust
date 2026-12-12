@@ -58,6 +58,9 @@ pub struct MmdRigidBodyData {
     pub bullet_shape: Option<BulletShape>,
     /// 质量
     pub mass: f32,
+    /// Legacy request retained for probe compatibility; alignment is now always presentation-only.
+    pub(crate) probe_skip_alignment: bool,
+    pub(crate) probe_index: usize,
 }
 
 impl MmdRigidBodyData {
@@ -105,6 +108,8 @@ impl MmdRigidBodyData {
             bullet_body: None,
             bullet_shape: None,
             mass: pmx_rb.mass,
+            probe_skip_alignment: false,
+            probe_index: usize::MAX,
         }
     }
 
@@ -168,13 +173,9 @@ impl MmdRigidBodyData {
         result.w_axis.x = bone_position.x;
         result.w_axis.y = bone_position.y;
         result.w_axis.z = bone_position.z;
-        // PMX mode 2 retains the animated anchor. The collision body must occupy
-        // the same place as the rendered bone, including its rotated body offset.
-        // Otherwise hair collides at an old simulated position while its mesh is
-        // translated back to the head every frame.
-        if let Some(body) = &self.bullet_body {
-            body.set_transform(self.compute_body_matrix(result));
-        }
+        // A display projection is not a simulation constraint. Feeding this
+        // anchored result back into Bullet preserved an incompatible velocity
+        // and changed the next fixed step, even on render frames with no step.
         result
     }
 }

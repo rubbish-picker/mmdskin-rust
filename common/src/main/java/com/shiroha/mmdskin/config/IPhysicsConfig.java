@@ -16,6 +16,8 @@ public interface IPhysicsConfig {
 
     default float getPhysicsInertiaStrength() { return 0.5f; }
 
+    default boolean isPhysicsCorrectWorldUnits() { return false; }
+
     default float getPhysicsMaxLinearVelocity() { return 20.0f; }
 
     default float getPhysicsMaxAngularVelocity() { return 20.0f; }

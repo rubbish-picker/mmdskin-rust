@@ -11,6 +11,8 @@
     "compat.VivecraftVRPlayerRendererMixin",
     "CameraMixin",
     "GameRendererMixin",
+    "ClientPacketListenerMixin",
+    "InventoryScreenMixin",
     "LevelRendererMixin",
     "ItemInHandRendererMixin",
     "MinecraftMixin",

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.shiroha.mmdskin.model.runtime.ModelInstance;
 import com.shiroha.mmdskin.render.scene.RenderScene;
+import com.shiroha.mmdskin.render.scene.InventoryRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -17,11 +18,9 @@ import org.joml.Vector3f;
  */
 public class InventoryRenderHelper {
 
+    /** Kept for callers of the old name; identifies a draw pass, not the open screen. */
     public static boolean isInventoryScreen() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.screen == null) return false;
-        String className = mc.screen.getClass().getName();
-        return className.contains("InventoryScreen") || className.contains("class_490");
+        return InventoryRenderContext.isActive();
     }
 
     public static void renderInInventory(AbstractClientPlayer player, ModelInstance model, float entityYaw,

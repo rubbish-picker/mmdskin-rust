@@ -14,6 +14,7 @@ import com.shiroha.mmdskin.player.runtime.FirstPersonManager;
 import com.shiroha.mmdskin.player.runtime.MmdSkinRendererPlayerHelper;
 import com.shiroha.mmdskin.model.runtime.ModelInstance;
 import com.shiroha.mmdskin.render.scene.RenderScene;
+import com.shiroha.mmdskin.render.scene.InventoryRenderContext;
 import com.shiroha.mmdskin.render.scene.MutableRenderPose;
 import com.shiroha.mmdskin.render.backend.BaseModelInstance;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -36,18 +37,19 @@ final class PlayerModelRenderCoordinator {
                                                    ManagedModel modelData) {
         ModelInstance model = modelData.modelInstance();
         VrRuntimePort vrRuntime = FirstPersonManager.vrRuntime();
+        boolean inventoryPass = InventoryRenderContext.isActive(player);
 
         float[] size = PlayerRenderHelper.getModelSize(modelData);
-        boolean isVr = selection.isLocalPlayer() && vrRuntime.isLocalPlayerInVr();
-        syncVrState(modelData, player, tickDelta, isVr, vrRuntime);
+        boolean isVr = !inventoryPass && selection.isLocalPlayer() && vrRuntime.isLocalPlayerInVr();
+        if (!inventoryPass) syncVrState(modelData, player, tickDelta, isVr, vrRuntime);
 
         ModelConfigData modelConfig = ModelConfigManager.getConfig(selection.selectedModel());
         float combinedScale = size[0] * modelConfig.modelScale;
         long modelHandle = model.getModelHandle();
-        if (selection.isLocalPlayer()) {
+        if (selection.isLocalPlayer() && !inventoryPass) {
             FirstPersonManager.preRender(modelHandle, combinedScale, true);
         }
-        boolean isFirstPerson = !isVr && selection.isLocalPlayer() && FirstPersonManager.isActive();
+        boolean isFirstPerson = !inventoryPass && !isVr && selection.isLocalPlayer() && FirstPersonManager.isActive();
 
         if (!isVr) {
             AnimationStateManager.updateAnimationState(player, modelData);
@@ -55,12 +57,13 @@ final class PlayerModelRenderCoordinator {
         consumePendingSignals(player, modelData, selection.isLocalPlayer());
 
         MutableRenderPose params = PlayerRenderHelper.calculateMutableRenderPose(player, modelData, tickDelta);
-        boolean needsPostRenderSync = selection.isLocalPlayer();
+        boolean needsPostRenderSync = selection.isLocalPlayer() && !inventoryPass;
 
         matrixStack.pushPose();
         try {
-            if (InventoryRenderHelper.isInventoryScreen()) {
-                InventoryRenderHelper.renderInInventory(player, model, entityYaw, tickDelta, matrixStack, packedLight, size);
+            if (inventoryPass) {
+                FirstPersonManager.renderInventory(modelHandle, () ->
+                        InventoryRenderHelper.renderInInventory(player, model, entityYaw, tickDelta, matrixStack, packedLight, size));
             } else {
                 matrixStack.scale(size[0], size[0], size[0]);
                 RenderSystem.setShader(GameRenderer::getRendertypeEntityTranslucentShader);

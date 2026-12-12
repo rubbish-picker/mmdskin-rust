@@ -6,6 +6,8 @@ param(
     [int]$CaptureEvery = 0,
     [float]$Yaw = 0,
     [string]$Profile = '',
+    [string]$Cameras = '',
+    [string]$View = 'front',
     [string]$Config = 'D:\hmcl\.minecraft\versions\Teyvat-Wilds-1.20.1-0.3.15-runtime-test\config\mmdskin\config.json',
     [switch]$NoPhysics,
     [switch]$Live,
@@ -34,6 +36,7 @@ try {
         '--physics', (!$NoPhysics).ToString().ToLowerInvariant(),
         '--live', $Live.ToString().ToLowerInvariant())
     if ($Profile) { $previewArgs += @('--profile', $Profile) }
+    if ($Cameras) { $previewArgs += @('--cameras', $Cameras, '--view', $View) }
     & $java @previewArgs *> 'build\preview\render.log'
     if ($LASTEXITCODE -ne 0) { throw 'Preview failed: build/preview/render.log' }
     Write-Output (Join-Path $previewRoot $Output)

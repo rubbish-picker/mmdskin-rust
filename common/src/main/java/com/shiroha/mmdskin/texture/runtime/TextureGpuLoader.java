@@ -8,7 +8,7 @@ import org.lwjgl.system.MemoryUtil;
 import java.nio.ByteBuffer;
 
 /** 文件职责：封装纹理从 native 解码到 GPU 上传的无状态操作。 */
-final class TextureGpuLoader {
+public final class TextureGpuLoader {
 
     private TextureGpuLoader() {
     }
@@ -90,13 +90,26 @@ final class TextureGpuLoader {
         }
     }
 
-    private static void uploadPixels(int w, int h, boolean hasAlpha, ByteBuffer buf) {
-        if (hasAlpha) {
-            GL46C.glPixelStorei(GL46C.GL_UNPACK_ALIGNMENT, 4);
-            GL46C.glTexImage2D(GL46C.GL_TEXTURE_2D, 0, GL46C.GL_RGBA, w, h, 0, GL46C.GL_RGBA, GL46C.GL_UNSIGNED_BYTE, buf);
-        } else {
+    public static void uploadPixels(int w, int h, boolean hasAlpha, ByteBuffer buf) {
+        int pbo = GL46C.glGetInteger(GL46C.GL_PIXEL_UNPACK_BUFFER_BINDING);
+        int alignment = GL46C.glGetInteger(GL46C.GL_UNPACK_ALIGNMENT);
+        int row = GL46C.glGetInteger(GL46C.GL_UNPACK_ROW_LENGTH);
+        int x = GL46C.glGetInteger(GL46C.GL_UNPACK_SKIP_PIXELS);
+        int y = GL46C.glGetInteger(GL46C.GL_UNPACK_SKIP_ROWS);
+        try {
+            GL46C.glBindBuffer(GL46C.GL_PIXEL_UNPACK_BUFFER, 0);
             GL46C.glPixelStorei(GL46C.GL_UNPACK_ALIGNMENT, 1);
-            GL46C.glTexImage2D(GL46C.GL_TEXTURE_2D, 0, GL46C.GL_RGB, w, h, 0, GL46C.GL_RGB, GL46C.GL_UNSIGNED_BYTE, buf);
+            GL46C.glPixelStorei(GL46C.GL_UNPACK_ROW_LENGTH, 0);
+            GL46C.glPixelStorei(GL46C.GL_UNPACK_SKIP_PIXELS, 0);
+            GL46C.glPixelStorei(GL46C.GL_UNPACK_SKIP_ROWS, 0);
+            int format = hasAlpha ? GL46C.GL_RGBA : GL46C.GL_RGB;
+            GL46C.glTexImage2D(GL46C.GL_TEXTURE_2D, 0, format, w, h, 0, format, GL46C.GL_UNSIGNED_BYTE, buf);
+        } finally {
+            GL46C.glPixelStorei(GL46C.GL_UNPACK_ALIGNMENT, alignment);
+            GL46C.glPixelStorei(GL46C.GL_UNPACK_ROW_LENGTH, row);
+            GL46C.glPixelStorei(GL46C.GL_UNPACK_SKIP_PIXELS, x);
+            GL46C.glPixelStorei(GL46C.GL_UNPACK_SKIP_ROWS, y);
+            GL46C.glBindBuffer(GL46C.GL_PIXEL_UNPACK_BUFFER, pbo);
         }
     }
 

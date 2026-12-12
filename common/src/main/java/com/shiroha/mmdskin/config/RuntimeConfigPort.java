@@ -56,6 +56,11 @@ public interface RuntimeConfigPort {
             }
 
             @Override
+            public boolean isPhysicsCorrectWorldUnits() {
+                return ConfigManager.isPhysicsCorrectWorldUnits();
+            }
+
+            @Override
             public boolean isGpuSkinningEnabled() {
                 return ConfigManager.isGpuSkinningEnabled();
             }
@@ -93,6 +98,8 @@ public interface RuntimeConfigPort {
     }
 
     boolean isPhysicsEnabled();
+
+    default boolean isPhysicsCorrectWorldUnits() { return false; }
 
     boolean isGpuSkinningEnabled();
 

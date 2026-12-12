@@ -59,6 +59,15 @@ fn rand_float() -> f32 {
     })
 }
 
+#[derive(Clone, Copy)]
+struct AnimationBoneTransition {
+    layer_id: usize,
+    translation: Vec3,
+    rotation: Quat,
+    progress: f32,
+    duration: f32,
+}
+
 /// MMD 运行时模型
 pub struct MmdModel {
     // 静态数据
@@ -214,15 +223,11 @@ pub struct MmdModel {
     /// 最新一帧 VR 调试遥测
     vr_debug_state: VrDebugState,
 
-    // ======== 矩阵插值过渡 ========
-    /// 缓存的蒙皮矩阵（过渡开始时的状态）
-    transition_matrices: Vec<Mat4>,
-    /// 过渡进度（0.0 - 1.0）
-    transition_progress: f32,
-    /// 过渡时长（秒）
-    transition_duration: f32,
-    /// 是否正在过渡
-    is_transitioning: bool,
+    // 只缓存物理前的局部动画输入，物理解算和显示结果不得作为下次过渡输入。
+    animation_pose: Vec<(Vec3, Quat)>,
+    // 每骨独立计时，切换手臂层不会重新冻结腿部/头部的动画输入。
+    bone_transitions: Vec<Option<AnimationBoneTransition>>,
+    physics_reset_pending: bool,
 }
 
 impl MmdModel {
@@ -302,10 +307,9 @@ impl MmdModel {
             vr_ik_strength: 1.0,
             vr_ik_solver: VrIkSolver::new(),
             vr_debug_state: VrDebugState::default(),
-            transition_matrices: Vec::new(),
-            transition_progress: 0.0,
-            transition_duration: 0.0,
-            is_transitioning: false,
+            animation_pose: Vec::new(),
+            bone_transitions: Vec::new(),
+            physics_reset_pending: true,
             first_person_enabled: false,
             head_bone_index: None,
             head_submesh_flags: Vec::new(),
@@ -1004,29 +1008,15 @@ impl MmdModel {
 
     /// 设置指定层的动画（新版多动画层接口）
     pub fn set_layer_animation(&mut self, layer_id: usize, animation: Option<Arc<VmdAnimation>>) {
-        // Start bodies in the first animated pose, not in the PMX T-pose.
-        // Later action changes retain their physical momentum.
-        let first_base_animation = layer_id == 0 && !self.animation_layer_manager
-            .get_layer(0).is_some_and(|layer| layer.has_animation());
-        if first_base_animation {
-            if let Some(ref anim) = animation {
-                self.initialize_animation();
-                anim.evaluate(0.0, &mut self.bone_manager, &mut self.morph_manager);
-                self.begin_animation();
-                self.update_node_animation(false);
-                self.update_node_animation(true);
-                self.end_animation();
-                if let Some(physics) = &mut self.physics {
-                    let count = self.bone_manager.bone_count();
-                    self.physics_bone_transforms_buf.resize(count, Mat4::IDENTITY);
-                    for i in 0..count {
-                        self.physics_bone_transforms_buf[i] = self.bone_manager.get_global_transform(i);
-                    }
-                    physics.initialize(&self.physics_bone_transforms_buf);
-                }
-            }
+        if self.animation_layer_manager.get_layer(layer_id).is_none() { return; }
+        // 首次物理初始化由pending current-pose reset在完整动画/IK之后消费。
+        // 普通动作替换不直接重置物理，也不继承被替换骨的旧过渡。
+        for slot in &mut self.bone_transitions {
+            if slot.as_ref().is_some_and(|transition| transition.layer_id == layer_id) { *slot = None; }
         }
-
+        for index in self.layer_transition_bones(layer_id, animation.as_deref()) {
+            if let Some(transition) = self.bone_transitions.get_mut(index) { *transition = None; }
+        }
         self.animation_layer_manager
             .set_layer_animation(layer_id, animation);
     }
@@ -1080,7 +1070,7 @@ impl MmdModel {
             .set_layer_fade_times(layer_id, fade_in, fade_out);
     }
 
-    /// 带过渡地切换层动画（矩阵插值过渡）
+    /// 带过渡地切换层动画（物理前的局部平移/旋转过渡）
     ///
     /// 从当前骨骼姿态平滑过渡到新动画的第一帧，避免动作切换时的突兀感。
     ///
@@ -1094,16 +1084,31 @@ impl MmdModel {
         animation: Option<Arc<VmdAnimation>>,
         transition_time: f32,
     ) {
-        if transition_time > 0.0 {
-            self.transition_matrices = self.bone_manager.get_skinning_matrices().to_vec();
-            self.transition_duration = transition_time;
-            self.transition_progress = 0.0;
-            self.is_transitioning = true;
+        if self.animation_layer_manager.get_layer(layer_id).is_none() { return; }
+        let affected = self.layer_transition_bones(layer_id, animation.as_deref());
+        self.bone_transitions.resize(self.bone_manager.bone_count(), None);
+        for index in affected {
+            self.bone_transitions[index] = if transition_time.is_finite() && transition_time > 0.0 {
+                self.animation_pose.get(index).map(|&(translation, rotation)| AnimationBoneTransition {
+                    layer_id, translation, rotation, progress: 0.0, duration: transition_time,
+                })
+            } else { None };
         }
 
         self.animation_layer_manager
             .set_layer_animation(layer_id, animation);
         self.animation_layer_manager.play_layer(layer_id);
+    }
+
+    /// 旧/新骨轨道的并集；退出空层时旧轨道仍参与，其他层的骨不受影响。
+    fn layer_transition_bones(&self, layer_id: usize, animation: Option<&VmdAnimation>) -> Vec<usize> {
+        let Some(layer) = self.animation_layer_manager.get_layer(layer_id) else { return Vec::new(); };
+        if !layer.is_enabled() || layer.weight() <= 0.001 { return Vec::new(); }
+        (0..self.bone_manager.bone_count()).filter(|&index| {
+            let Some(bone) = self.bone_manager.get_bone(index) else { return false; };
+            layer.allows_bone(index) && (layer.has_bone_track(&bone.name)
+                || animation.is_some_and(|next| next.contains_bone_track(&bone.name)))
+        }).collect()
     }
 
     /// 获取指定层的最大帧数
@@ -1239,65 +1244,27 @@ impl MmdModel {
         self.update();
     }
 
-    /// 应用矩阵插值过渡
+    /// 在IK/物理之前混合动画局部输入，让显示与碰撞使用同一姿态。
     fn apply_transition_blend(&mut self, elapsed: f32) {
-        if !self.is_transitioning {
-            return;
+        for (index, slot) in self.bone_transitions.iter_mut().enumerate() {
+            if let Some(transition) = slot.as_mut() {
+                transition.progress = (transition.progress
+                    + elapsed.max(0.0) / transition.duration).min(1.0);
+                let t = transition.progress;
+                let smooth_t = t * t * (3.0 - 2.0 * t);
+                if let Some(bone) = self.bone_manager.get_bone_mut(index) {
+                    bone.animation_translate = transition.translation.lerp(bone.animation_translate, smooth_t);
+                    bone.animation_rotate = transition.rotation.slerp(bone.animation_rotate, smooth_t).normalize();
+                }
+                if t >= 1.0 { *slot = None; }
+            }
         }
-
-        // 检查过渡矩阵是否有效
-        if self.transition_matrices.is_empty() {
-            self.is_transitioning = false;
-            return;
+        self.animation_pose.clear();
+        for index in 0..self.bone_manager.bone_count() {
+            if let Some(bone) = self.bone_manager.get_bone(index) {
+                self.animation_pose.push((bone.animation_translate, bone.animation_rotate));
+            }
         }
-
-        // 除零保护：duration <= 0 时直接结束过渡
-        if self.transition_duration <= 0.0 {
-            self.is_transitioning = false;
-            self.transition_matrices.clear();
-            return;
-        }
-
-        // 更新过渡进度
-        self.transition_progress += elapsed / self.transition_duration;
-
-        if self.transition_progress >= 1.0 {
-            // 过渡完成，不再修改矩阵
-            self.transition_progress = 1.0;
-            self.is_transitioning = false;
-            self.transition_matrices.clear();
-            return;
-        }
-
-        // 平滑过渡曲线 (smoothstep)
-        let t = self.transition_progress;
-        let smooth_t = t * t * (3.0 - 2.0 * t);
-
-        // 先复制当前蒙皮矩阵（避免借用冲突）
-        let new_matrices: Vec<Mat4> = self.bone_manager.get_skinning_matrices().to_vec();
-        let bone_count = self.transition_matrices.len().min(new_matrices.len());
-
-        for i in 0..bone_count {
-            let old_mat = self.transition_matrices[i];
-            let new_mat = new_matrices[i];
-
-            // 简单的矩阵线性插值（LERP），避免分解失败导致的拉扯
-            // 对于蒙皮矩阵，直接插值通常比分解更稳定
-            let blended_mat = Self::lerp_matrix(old_mat, new_mat, smooth_t);
-            self.bone_manager.set_skinning_matrix(i, blended_mat);
-        }
-    }
-
-    /// 矩阵线性插值
-    fn lerp_matrix(a: Mat4, b: Mat4, t: f32) -> Mat4 {
-        // 分量线性插值
-        let cols_a = a.to_cols_array();
-        let cols_b = b.to_cols_array();
-        let mut result = [0.0f32; 16];
-        for i in 0..16 {
-            result[i] = cols_a[i] * (1.0 - t) + cols_b[i] * t;
-        }
-        Mat4::from_cols_array(&result)
     }
 
     /// 设置头部角度
@@ -2279,6 +2246,7 @@ impl MmdModel {
             self.sync_gpu_uv_morph_weights_from_cache();
         }
 
+        self.apply_transition_blend(elapsed);
         self.update_node_animation(false);
 
         if self.vr_enabled {
@@ -2315,8 +2283,6 @@ impl MmdModel {
         self.with_vrm_runtime_state(|model, runtime_state| {
             runtime_state.refresh_output(model);
         });
-
-        self.apply_transition_blend(elapsed);
 
         if cpu_skinning {
             self.update();
@@ -2368,22 +2334,29 @@ impl MmdModel {
             &self.joints,
             &self.physics_bone_transforms_buf,
         );
+        let parents: Vec<i32> = (0..bone_count).map(|index| {
+            self.bone_manager.get_bone(index).map(|bone| bone.parent_index).unwrap_or(-1)
+        }).collect();
+        if !physics.configure_bone_parents(&parents) {
+            log::error!("[Bullet3] 骨骼层级无效，无法配置混合物理锚点");
+            return false;
+        }
         physics.initialize(&self.physics_bone_transforms_buf);
 
         self.physics = Some(physics);
         self.physics_enabled = true;
+        self.physics_reset_pending = true;
         true
     }
 
     /// 重置物理系统
     pub fn reset_physics(&mut self) {
-        if let Some(ref mut physics) = self.physics {
-            physics.reset();
-        }
+        self.physics_reset_pending = true;
     }
 
     /// 启用/禁用物理
     pub fn set_physics_enabled(&mut self, enabled: bool) {
+        if enabled && !self.physics_enabled { self.physics_reset_pending = true; }
         self.physics_enabled = enabled;
     }
 
@@ -2423,15 +2396,18 @@ impl MmdModel {
         // 拆分借用：先取出 physics 避免同时借用 self
         let mut physics = self.physics.take().unwrap();
 
-        // 1. 同步运动学刚体
-        physics.sync_bodies_with_model_velocity(
-            &self.physics_bone_transforms_buf,
-            delta_time,
-            model_transform,
-        );
-
-        // 2. Bullet3 步进
-        physics.step_simulation(delta_time);
+        if self.physics_reset_pending {
+            // 当前帧动画、Morph和IK已求完；重置到该pose而不是PMX rest。
+            physics.initialize(&self.physics_bone_transforms_buf);
+            self.physics_reset_pending = false;
+        } else {
+            physics.sync_bodies_with_model_velocity(
+                &self.physics_bone_transforms_buf,
+                delta_time,
+                model_transform,
+            );
+            physics.step_simulation(delta_time);
+        }
 
         // 3. 同步物理结果回骨骼（复用内部缓冲区）
         physics.sync_bone_hierarchy(&mut self.bone_manager);
@@ -2448,6 +2424,23 @@ impl MmdModel {
     /// 在 tick_animation 结束时调用
     fn end_physics_update(&mut self) {
         self.bone_manager.clear_physics_bone_indices();
+    }
+
+    /// Diagnostic-only per-model configuration; does not initialize or advance physics.
+    pub fn configure_physics_probe(&mut self, json: &str) -> bool {
+        let Some(physics) = self.physics.as_mut() else { return false; };
+        match physics.configure_probe(json) {
+            Ok(()) => true,
+            Err(reason) => { log::warn!("Physics probe config rejected: {}", reason); false }
+        }
+    }
+
+    /// Last physics update only; repeated reads do not step or drain the simulation.
+    pub fn get_physics_probe_frame(&self) -> String {
+        match self.physics.as_ref() {
+            Some(physics) => physics.probe_frame_json(),
+            None => serde_json::json!({"enabled": false, "hasPhysics": false, "lastUpdate": null}).to_string(),
+        }
     }
 
     /// 获取物理调试信息（JSON 格式）
@@ -2803,7 +2796,8 @@ impl MmdModel {
 
         // 物理缓冲区
         total += (self.physics_bone_transforms_buf.capacity() * size_of::<Mat4>()) as u64;
-        total += (self.transition_matrices.capacity() * size_of::<Mat4>()) as u64;
+        total += (self.animation_pose.capacity() * size_of::<(Vec3, Quat)>()) as u64;
+        total += (self.bone_transitions.capacity() * size_of::<Option<AnimationBoneTransition>>()) as u64;
 
         // 材质可见性
         total += (self.material_visible.capacity() * size_of::<bool>()) as u64;
@@ -2866,8 +2860,154 @@ fn normalized_material_visibility(source: &[bool], material_count: usize) -> Vec
 mod tests {
     use super::*;
     use crate::skeleton::BoneLink;
+    use crate::animation::{BoneKeyframe, Motion};
     use crate::vr::{VrTrackedPose, XR_TO_MODEL_SCALE};
     use crate::vrm_runtime::{ArmIkHandCalibration, BodyTrackingCalibration};
+
+    fn constant_transition_animation(tracks: &[(&str, Vec3, Quat)]) -> Arc<VmdAnimation> {
+        let mut motion = Motion::new();
+        for &(name, translation, rotation) in tracks {
+            motion.insert_bone_keyframe(name, BoneKeyframe::with_transform(0, translation, rotation));
+        }
+        Arc::new(VmdAnimation::from_motion(motion))
+    }
+
+    fn transition_test_model(names: &[&str]) -> MmdModel {
+        let mut model = MmdModel::new();
+        for name in names { model.bone_manager.add_bone(BoneLink::new((*name).into())); }
+        model.bone_manager.build_hierarchy();
+        model
+    }
+
+    #[test]
+    fn action_transition_uses_animation_pose_before_physics_and_preserves_rotation() {
+        let mut model = transition_test_model(&["root"]);
+        let source = Quat::from_rotation_y(1.2);
+        model.set_layer_animation(0, Some(constant_transition_animation(&[("root", Vec3::ZERO, source)])));
+        model.play_layer(0);
+        model.tick_animation_no_skinning(0.0);
+
+        // Physics is allowed to mutate bone locals later in the frame. Neither
+        // that output nor the skin matrix may become the transition snapshot.
+        model.bone_manager.get_bone_mut(0).unwrap().animation_rotate = Quat::from_rotation_x(2.0);
+        model.transition_layer_to(0, Some(constant_transition_animation(&[("root", Vec3::ZERO, Quat::IDENTITY)])), 1.0);
+        model.tick_animation_no_skinning(0.5);
+        let actual = model.bone_manager.get_bone(0).unwrap().animation_rotate;
+        assert!(actual.dot(source.slerp(Quat::IDENTITY, 0.5)).abs() > 0.99999);
+        assert!((actual.length() - 1.0).abs() < 1e-6);
+
+        // A second action begins at the currently blended animation input,
+        // including a transition to an empty layer.
+        model.transition_layer_to(0, None, 1.0);
+        model.tick_animation_no_skinning(0.0);
+        assert!(model.bone_manager.get_bone(0).unwrap().animation_rotate.dot(actual).abs() > 0.99999);
+        model.tick_animation_no_skinning(1.0);
+        assert!(model.bone_manager.get_bone(0).unwrap().animation_rotate.dot(Quat::IDENTITY).abs() > 0.99999);
+    }
+
+    #[test]
+    fn independent_layer_transition_does_not_restart_other_bones() {
+        let mut model = transition_test_model(&["body", "arm"]);
+        model.set_layer_animation(0, Some(constant_transition_animation(&[("body", Vec3::ZERO, Quat::IDENTITY)])));
+        model.set_layer_animation(1, Some(constant_transition_animation(&[("arm", Vec3::ZERO, Quat::IDENTITY)])));
+        model.play_layer(0);
+        model.play_layer(1);
+        model.tick_animation(0.0);
+        model.transition_layer_to(0, Some(constant_transition_animation(&[("body", Vec3::X * 10.0, Quat::IDENTITY)])), 1.0);
+        model.tick_animation(0.25);
+        assert!((model.bone_manager.get_bone(0).unwrap().animation_translate.x - 1.5625).abs() < 1e-5);
+        model.transition_layer_to(1, Some(constant_transition_animation(&[("arm", Vec3::X * 4.0, Quat::IDENTITY)])), 0.5);
+        model.transition_layer_to(usize::MAX, None, 100.0);
+        model.tick_animation(0.25);
+        assert!((model.bone_manager.get_bone(0).unwrap().animation_translate.x - 5.0).abs() < 1e-5);
+        assert!((model.bone_manager.get_bone(1).unwrap().animation_translate.x - 2.0).abs() < 1e-5);
+        // Clearing arm retains its exit transition without restarting body.
+        model.transition_layer_to(1, None, 0.5);
+        model.tick_animation(0.25);
+        assert!((model.bone_manager.get_bone(0).unwrap().animation_translate.x - 8.4375).abs() < 1e-5);
+        assert!((model.bone_manager.get_bone(1).unwrap().animation_translate.x - 1.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn transition_track_union_obeys_masks_and_direct_replacement_cancels_blending() {
+        let mut model = transition_test_model(&["old", "new", "excluded", "outside"]);
+        let old = constant_transition_animation(&[("old", Vec3::X * 2.0, Quat::IDENTITY)]);
+        model.set_layer_animation(1, Some(old));
+        model.play_layer(1);
+        model.tick_animation_no_skinning(0.0);
+        let layer = model.animation_layer_manager.get_layer_mut(1).unwrap();
+        layer.set_bone_mask(Some(HashSet::from([0, 1, 2])));
+        layer.set_bone_exclude(Some(HashSet::from([2])));
+        let next = constant_transition_animation(&[("new", Vec3::X * 4.0, Quat::IDENTITY),
+            ("excluded", Vec3::X * 100.0, Quat::IDENTITY), ("outside", Vec3::X * 100.0, Quat::IDENTITY)]);
+        model.transition_layer_to(1, Some(next.clone()), 1.0);
+        model.tick_animation_no_skinning(0.5);
+        assert!((model.bone_manager.get_bone(0).unwrap().animation_translate.x - 1.0).abs() < 1e-5);
+        assert!((model.bone_manager.get_bone(1).unwrap().animation_translate.x - 2.0).abs() < 1e-5);
+        assert!(model.bone_transitions[2].is_none());
+        assert!(model.bone_transitions[3].is_none());
+        assert_eq!(model.bone_manager.get_bone(2).unwrap().animation_translate, Vec3::ZERO);
+        assert_eq!(model.bone_manager.get_bone(3).unwrap().animation_translate, Vec3::ZERO);
+        model.set_layer_animation(1, Some(next));
+        model.play_layer(1);
+        model.tick_animation_no_skinning(0.0);
+        assert_eq!(model.bone_manager.get_bone(0).unwrap().animation_translate, Vec3::ZERO);
+        assert_eq!(model.bone_manager.get_bone(1).unwrap().animation_translate, Vec3::X * 4.0);
+    }
+
+    #[test]
+    fn overlapping_transition_requests_blend_each_bone_once_from_last_rendered_input() {
+        let mut model = transition_test_model(&["root"]);
+        model.set_layer_animation(0, Some(constant_transition_animation(&[("root", Vec3::ZERO, Quat::IDENTITY)])));
+        model.play_layer(0);
+        model.tick_animation_no_skinning(0.0);
+        model.transition_layer_to(0, Some(constant_transition_animation(&[("root", Vec3::X * 10.0, Quat::IDENTITY)])), 1.0);
+        model.transition_layer_to(1, Some(constant_transition_animation(&[("root", Vec3::X * 4.0, Quat::IDENTITY)])), 0.5);
+        model.tick_animation_no_skinning(0.25);
+        // Higher layer evaluates last. Last request supplies this bone's clock,
+        // so result is 0 -> 4 at t=.5, not two nested transition blends.
+        assert!((model.bone_manager.get_bone(0).unwrap().animation_translate.x - 2.0).abs() < 1e-5);
+        model.transition_layer_to(0, Some(constant_transition_animation(&[("root", Vec3::X * 6.0, Quat::IDENTITY)])), 1.0);
+        model.tick_animation_no_skinning(0.0);
+        assert!((model.bone_manager.get_bone(0).unwrap().animation_translate.x - 2.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn transition_applies_bone_morph_once_before_cpu_and_gpu_transforms() {
+        let mut model = transition_test_model(&["root"]);
+        let mut morph = crate::morph::Morph::new("offset".into(), crate::morph::MorphType::Bone);
+        morph.bone_offsets.push(crate::morph::BoneMorphOffset {
+            bone_index: 0, translation: Vec3::X * 2.0, rotation: Vec4::new(0.0, 0.0, 0.0, 1.0),
+        });
+        model.morph_manager.add_morph(morph);
+        model.morph_manager.set_morph_weight(0, 1.0);
+        model.set_layer_animation(0, Some(constant_transition_animation(&[("root", Vec3::X, Quat::IDENTITY)])));
+        model.play_layer(0);
+        model.tick_animation(0.0);
+        assert_eq!(model.bone_manager.get_global_transform(0).w_axis.x, 3.0);
+        model.transition_layer_to(0, Some(constant_transition_animation(&[("root", Vec3::X * 5.0, Quat::IDENTITY)])), 1.0);
+        model.tick_animation_no_skinning(0.5);
+        assert!((model.bone_manager.get_global_transform(0).w_axis.x - 5.0).abs() < 1e-5);
+        model.tick_animation_no_skinning(0.5);
+        assert_eq!(model.bone_manager.get_global_transform(0).w_axis.x, 7.0);
+        model.tick_animation(0.0);
+        assert_eq!(model.bone_manager.get_global_transform(0).w_axis.x, 7.0);
+    }
+
+    #[test]
+    fn physics_lifecycle_requests_current_pose_reset_without_resetting_action_changes() {
+        let mut model = MmdModel::new();
+        assert!(model.physics_reset_pending);
+        model.physics_reset_pending = false;
+        model.transition_layer_to(0, None, 0.25);
+        assert!(!model.physics_reset_pending);
+        model.reset_physics();
+        assert!(model.physics_reset_pending);
+        model.physics_reset_pending = false;
+        model.set_physics_enabled(false);
+        model.set_physics_enabled(true);
+        assert!(model.physics_reset_pending);
+    }
 
     #[test]
     fn set_first_person_mode_should_restore_user_material_visibility() {

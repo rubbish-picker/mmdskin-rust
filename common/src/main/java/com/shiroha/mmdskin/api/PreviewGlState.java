@@ -17,6 +17,7 @@ final class PreviewGlState {
     private final int texture = GL33C.glGetInteger(GL33C.GL_ACTIVE_TEXTURE);
     private final int depthFunction = GL33C.glGetInteger(GL33C.GL_DEPTH_FUNC);
     private final int cullFace = GL33C.glGetInteger(GL33C.GL_CULL_FACE_MODE);
+    private final int frontFace = GL33C.glGetInteger(GL33C.GL_FRONT_FACE);
     private final int srcRgb = GL33C.glGetInteger(GL33C.GL_BLEND_SRC_RGB);
     private final int dstRgb = GL33C.glGetInteger(GL33C.GL_BLEND_DST_RGB);
     private final int srcAlpha = GL33C.glGetInteger(GL33C.GL_BLEND_SRC_ALPHA);
@@ -28,7 +29,7 @@ final class PreviewGlState {
     private final boolean cull = GL33C.glIsEnabled(GL33C.GL_CULL_FACE);
     private final boolean depthMask = GL33C.glGetBoolean(GL33C.GL_DEPTH_WRITEMASK);
     private final int[] viewport = new int[4];
-    private final int[] textures = new int[6];
+    private final int[] textures = new int[13];
     private final float[] color = RenderSystem.getShaderColor().clone();
     private final ShaderInstance shader = RenderSystem.getShader();
 
@@ -55,11 +56,13 @@ final class PreviewGlState {
         RenderSystem.blendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha);
         GL33C.glBlendEquationSeparate(equationRgb, equationAlpha);
         GL33C.glCullFace(cullFace);
+        GL33C.glFrontFace(frontFace);
         for (int unit = 0; unit < textures.length; unit++) {
             GL33C.glActiveTexture(GL33C.GL_TEXTURE0 + unit);
             GL33C.glBindTexture(GL33C.GL_TEXTURE_2D, textures[unit]);
         }
         RenderSystem.activeTexture(texture);
+        GL33C.glActiveTexture(texture);
         RenderSystem.setShaderColor(color[0], color[1], color[2], color[3]);
         if (shader != null) RenderSystem.setShader(() -> shader);
         GL33C.glBindVertexArray(vao);

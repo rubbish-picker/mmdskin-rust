@@ -4,6 +4,11 @@ package com.shiroha.mmdskin;
 import java.nio.ByteBuffer;
 
 public class NativeFunc {
+    /** Opt-in bounded QA capture. Behavior experiments require explicit enabled config fields. */
+    public native boolean ConfigurePhysicsProbe(long model, String json);
+
+    /** Last actual physics-update diagnostics; this read never advances or drains simulation. */
+    public native String GetPhysicsProbeFrame(long model);
     private static volatile NativeFunc inst;
     private static final Object lock = new Object();
 

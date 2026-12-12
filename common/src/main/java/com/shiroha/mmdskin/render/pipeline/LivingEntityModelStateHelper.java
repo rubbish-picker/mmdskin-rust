@@ -1,6 +1,8 @@
 package com.shiroha.mmdskin.render.pipeline;
 
 import com.shiroha.mmdskin.bridge.runtime.NativeScenePort;
+import com.shiroha.mmdskin.config.ModelConfigManager;
+import com.shiroha.mmdskin.config.RuntimeConfigPortHolder;
 import com.shiroha.mmdskin.player.runtime.FirstPersonManager;
 import com.shiroha.mmdskin.render.scene.RenderScene;
 import net.minecraft.util.Mth;
@@ -72,13 +74,21 @@ public final class LivingEntityModelStateHelper {
             renderOrigin = renderOrigin.add(FirstPersonManager.getLocalVrModelRootOffset(player));
         }
 
-        float posX = (float) (renderOrigin.x * MODEL_SCALE);
-        float posY = (float) (renderOrigin.y * MODEL_SCALE);
-        float posZ = (float) (renderOrigin.z * MODEL_SCALE);
+        float positionScale = physicsPositionScale(modelName);
+        float posX = (float) (renderOrigin.x * positionScale);
+        float posY = (float) (renderOrigin.y * positionScale);
+        float posZ = (float) (renderOrigin.z * positionScale);
         float bodyYaw = entity instanceof Player player
                 ? resolveBodyYaw(player, tickDelta)
                 : Mth.rotLerp(tickDelta, entity.yBodyRotO, entity.yBodyRot) * ((float) Math.PI / 180F);
         scenePort.setModelPositionAndYaw(modelHandle, posX, posY, posZ, bodyYaw);
+    }
+
+    /** MC格转为物理使用的MMD单位；调用方在比例变化时重建物理时间基准。 */
+    public static float physicsPositionScale(String modelName) {
+        if (!RuntimeConfigPortHolder.get().isPhysicsCorrectWorldUnits()) return MODEL_SCALE;
+        float displayScale = MODEL_SCALE * ModelConfigManager.getConfig(modelName).modelScale;
+        return 1.0f / displayScale;
     }
 
     private static Vec3 resolveRenderOrigin(Player player, float tickDelta) {

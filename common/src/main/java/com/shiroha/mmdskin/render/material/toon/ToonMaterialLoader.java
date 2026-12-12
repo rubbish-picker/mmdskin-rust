@@ -15,16 +15,22 @@ public final class ToonMaterialLoader {
         var profile = ToonMaterialProfile.load(Path.of(directory));
         var gson = new Gson();
         var headPose = profile.headBone.isBlank() ? null : new ToonHeadPose(engine, model, profile.headBone);
+        var headPerspective = ToonHeadPerspective.create(engine, model, profile.headPerspective);
+        if (headPerspective != null)
+            headPerspective.eligibilityTexture(acquire(ToonMaterialProfile.resolveTexture(Path.of(directory),
+                    profile.headPerspective.eligibilityTexture).toString(), textureKeys));
         for (int index = 0; index < materials.length; index++) {
             var material = materials[index];
             var data = gson.fromJson(engine.getMaterialRenderInfo(model, index), ToonMaterialData.class);
             if (data == null) throw new IllegalStateException("Missing native material " + index);
             data.style = profile.resolve(material.name, index);
+            RampSurface.load(data.style, Path.of(directory), file -> acquire(file, textureKeys));
             data.style.kind();
             data.style.normalEncodingId();
             if (data.style.faceNormalFlatten > 0 && headPose == null)
                 throw new IllegalArgumentException("faceNormalFlatten requires an explicit headBone");
             data.headPose = headPose;
+            data.headPerspective = headPerspective;
             data.sphereTexture = acquire(engine.getMaterialSphereTexturePath(model, index), textureKeys);
             data.toonTexture = acquire(engine.getMaterialToonTexturePath(model, index), textureKeys);
             if (data.style.normalTexture != null && !data.style.normalTexture.isBlank()) {

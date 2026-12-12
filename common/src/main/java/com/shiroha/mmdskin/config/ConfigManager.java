@@ -143,6 +143,10 @@ public class ConfigManager {
         return provider != null ? provider.getPhysicsInertiaStrength() : 0.5f;
     }
 
+    public static boolean isPhysicsCorrectWorldUnits() {
+        return provider != null && provider.isPhysicsCorrectWorldUnits();
+    }
+
     public static float getPhysicsMaxLinearVelocity() {
         return provider != null ? provider.getPhysicsMaxLinearVelocity() : 20.0f;
     }

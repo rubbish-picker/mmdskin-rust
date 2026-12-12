@@ -20,12 +20,14 @@ public final class RenderScene {
     private final boolean firstPerson;
     private final boolean mirror;
     private final long frameId;
+    private final boolean fixedPose;
 
     private RenderScene(Builder builder) {
         this.sceneType = builder.sceneType;
         this.firstPerson = builder.firstPerson;
         this.mirror = builder.mirror;
         this.frameId = builder.frameId;
+        this.fixedPose = builder.fixedPose;
     }
 
     public SceneType sceneType() {
@@ -45,6 +47,7 @@ public final class RenderScene {
     }
 
     public long frameId() { return frameId; }
+    public boolean fixedPose() { return fixedPose; }
 
     public boolean isInventoryScene() {
         return sceneType == SceneType.INVENTORY;
@@ -55,6 +58,8 @@ public final class RenderScene {
         private boolean firstPerson;
         private boolean mirror;
         private long frameId = -1;
+        private boolean fixedPose;
+        public Builder fixedPose(boolean value) { fixedPose = value; return this; }
 
         public Builder frameId(long frameId) { this.frameId = frameId; return this; }
 

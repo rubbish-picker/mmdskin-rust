@@ -18,6 +18,31 @@ use super::{
 const VERSION: &str = "v1.0.5-grc.4";
 const BONE_OVERRIDE_TRANSFORM_STRIDE: usize = 7;
 
+#[no_mangle]
+pub extern "system" fn Java_com_shiroha_mmdskin_NativeFunc_ConfigurePhysicsProbe(
+    mut env: JNIEnv, _class: JClass, model: jlong, config: JString,
+) -> jboolean {
+    let text: String = match env.get_string(&config) { Ok(text) => text.into(), Err(_) => return 0 };
+    if text.len() > 65536 { return 0; }
+    let models = MODELS.read().unwrap();
+    match models.get(&model) {
+        Some(model) => model.lock().unwrap().configure_physics_probe(&text) as jboolean,
+        None => 0,
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_shiroha_mmdskin_NativeFunc_GetPhysicsProbeFrame(
+    env: JNIEnv, _class: JClass, model: jlong,
+) -> jstring {
+    let models = MODELS.read().unwrap();
+    let text = match models.get(&model) {
+        Some(model) => model.lock().unwrap().get_physics_probe_frame(),
+        None => serde_json::json!({"enabled": false, "hasPhysics": false, "error": "unknown-model", "lastUpdate": null}).to_string(),
+    };
+    env.new_string(&text).map(|text| text.into_raw()).unwrap_or(ptr::null_mut())
+}
+
 fn make_override_rotation(qx: f32, qy: f32, qz: f32, qw: f32) -> Option<glam::Quat> {
     if !qx.is_finite() || !qy.is_finite() || !qz.is_finite() || !qw.is_finite() {
         return None;

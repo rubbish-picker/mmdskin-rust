@@ -22,10 +22,15 @@ public abstract class ToonShaderBase {
     public com.shiroha.mmdskin.render.material.toon.ToonMaterialUniforms outlineMaterials;
 
     protected static final String MAIN_FRAGMENT_SHADER_BODY =
-            AssetsUtil.getAssetsAsString("shader/toon_main_body.frag.glsl");
+            withBloom("shader/toon_main_body.frag.glsl");
 
     protected static final String OUTLINE_FRAGMENT_SHADER_BODY =
-            AssetsUtil.getAssetsAsString("shader/toon_outline_body.frag.glsl");
+            withBloom("shader/toon_outline_body.frag.glsl");
+
+    public static String withBloom(String path) {
+        return AssetsUtil.getAssetsAsString(path).replace("void main() {",
+                AssetsUtil.getAssetsAsString("shader/toon_bloom.glsl") + "\nvoid main() {");
+    }
 
     protected int projMatLocation = -1;
     protected int modelViewMatLocation = -1;
@@ -155,6 +160,7 @@ public abstract class ToonShaderBase {
     }
 
     public void setModelViewMatrix(FloatBuffer matrix) {
+        mainMaterials.modelView(matrix);
         if (modelViewMatLocation >= 0) {
             matrix.position(0);
             GL46C.glUniformMatrix4fv(modelViewMatLocation, false, matrix);
@@ -226,6 +232,7 @@ public abstract class ToonShaderBase {
     }
 
     public void setOutlineModelViewMatrix(FloatBuffer matrix) {
+        outlineMaterials.modelView(matrix);
         if (outlineModelViewMatLocation >= 0) {
             matrix.position(0);
             GL46C.glUniformMatrix4fv(outlineModelViewMatLocation, false, matrix);

@@ -1,12 +1,11 @@
 package com.shiroha.mmdskin.render.entity;
 
-import com.shiroha.mmdskin.player.render.InventoryRenderHelper;
-
 import com.shiroha.mmdskin.MmdSkin;
 import com.shiroha.mmdskin.model.runtime.ManagedModel;
 import com.shiroha.mmdskin.model.runtime.ModelRequestKey;
 import com.shiroha.mmdskin.render.bootstrap.ClientRenderRuntime;
 import com.shiroha.mmdskin.render.scene.RenderScene;
+import com.shiroha.mmdskin.render.scene.InventoryRenderContext;
 import com.shiroha.mmdskin.render.scene.MutableRenderPose;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -61,7 +60,7 @@ public class MmdSkinRenderer<T extends Entity> extends EntityRenderer<T> {
             matrixStackIn.scale(0.5f, 0.5f, 0.5f);
         }
 
-        if (InventoryRenderHelper.isInventoryScreen()) {
+        if (InventoryRenderContext.isActive(entityIn)) {
             renderInInventory(entityIn, model, entityYaw, tickDelta, matrixStackIn, packedLightIn, size);
         } else {
             matrixStackIn.scale(size[0], size[0], size[0]);

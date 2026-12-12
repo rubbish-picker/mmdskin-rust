@@ -317,6 +317,15 @@ public class ModConfigScreen {
             .build());
 
         physicsCategory.addEntry(entryBuilder
+            .startBooleanToggle(
+                Component.translatable("gui.mmdskin.mod_settings.physics_world_movement"),
+                data.physicsCorrectWorldUnits)
+            .setDefaultValue(false)
+            .setTooltip(Component.translatable("gui.mmdskin.mod_settings.physics_world_movement.tooltip"))
+            .setSaveConsumer(value -> data.physicsCorrectWorldUnits = value)
+            .build());
+
+        physicsCategory.addEntry(entryBuilder
             .startIntSlider(
                 Component.translatable("gui.mmdskin.mod_settings.physics_max_linear_velocity"),
                 (int) data.physicsMaxLinearVelocity, 0, 100)

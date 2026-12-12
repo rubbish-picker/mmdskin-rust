@@ -4,6 +4,7 @@ import com.shiroha.mmdskin.config.UIConstants;
 import com.shiroha.mmdskin.player.sync.PlayerModelSyncService;
 import com.shiroha.mmdskin.render.entity.MobReplacementService;
 import com.shiroha.mmdskin.render.pipeline.RenderPerformanceProfiler;
+import com.shiroha.mmdskin.render.scene.RenderFrameClock;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -133,10 +134,7 @@ public final class RenderPriorityService {
     }
 
     private long computeFrameKey() {
-        Minecraft minecraft = Minecraft.getInstance();
-        long gameTime = minecraft.level != null ? minecraft.level.getGameTime() : 0L;
-        long frameTimeBits = Float.floatToRawIntBits(minecraft.getFrameTime()) & 0xffffffffL;
-        return (gameTime << 32) ^ frameTimeBits;
+        return RenderFrameClock.currentFrameId();
     }
 
     private void rebuildPrioritySets() {

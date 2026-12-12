@@ -68,6 +68,8 @@
   "gui.mmdskin.mod_settings.physics_substeps": "Max Substeps",
   "gui.mmdskin.mod_settings.physics_substeps.tooltip": "Maximum substeps per frame, prevents physics explosion during lag",
   "gui.mmdskin.mod_settings.physics_inertia": "Inertia Strength",
+  "gui.mmdskin.mod_settings.physics_world_movement": "Scale Movement to Model",
+  "gui.mmdskin.mod_settings.physics_world_movement.tooltip": "Make hair and clothing respond to the character's actual travel distance. Adjust Inertia Strength after enabling. Disable to retain the original movement response.",
   "gui.mmdskin.mod_settings.physics_inertia.tooltip": "How much hair is dragged when character moves (0=none, 100=normal)",
   "gui.mmdskin.mod_settings.physics_max_linear_velocity": "Max Linear Velocity",
   "gui.mmdskin.mod_settings.physics_max_linear_velocity.tooltip": "Linear velocity limit, prevents physics explosion from lag or extreme forces",

@@ -515,6 +515,16 @@ impl AnimationLayer {
         self.animation.is_some()
     }
 
+    /// 与evaluate使用相同的骨遮罩/排除规则，供运行时筛选过渡影响集。
+    pub fn allows_bone(&self, index: usize) -> bool {
+        self.bone_mask.as_ref().map_or(true, |mask| mask.contains(&index))
+            && self.bone_exclude.as_ref().map_or(true, |exclude| !exclude.contains(&index))
+    }
+
+    pub fn has_bone_track(&self, bone_name: &str) -> bool {
+        self.animation.as_ref().is_some_and(|animation| animation.contains_bone_track(bone_name))
+    }
+
     /// 是否正在播放
     pub fn is_playing(&self) -> bool {
         matches!(

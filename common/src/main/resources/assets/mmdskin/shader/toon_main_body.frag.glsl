@@ -33,11 +33,29 @@ uniform int MaterialKind, TransparencyPass;
 uniform float SphereStrength, ToonStrength, NormalStrength, NormalGreenSign;
 uniform float LightIntensity, RimPower, RimIntensity, SpecularPower, SpecularIntensity, AlphaCutoff;
 uniform int ToonLevels;
+uniform int SurfaceKind, CoverageMode;
+uniform sampler2D SurfaceAtlas, SurfaceDetail, SurfaceCoverage, EmissionMask;
+uniform sampler2D SurfaceBloom;
+uniform float SurfaceGamma, SurfaceEmission;
+uniform vec3 SurfaceSpec;
 uniform vec3 ShadowColor;
 layout(location = 0) out vec4 fragColor;
 layout(location = 1) out vec4 fragData1;
 layout(location = 2) out vec4 fragData2;
 layout(location = 3) out vec4 fragData3;
+uniform int IsFloorReflection;
+uniform float ReflectionFloor;
+uniform float ReflectionStrength;
+uniform float ReflectionFadeHeight, ReflectionOpacity;
+in float reflectionHeight;
+
+vec4 shadeReflection(vec4 color) {
+    if (IsFloorReflection == 0) return color;
+    float fade = exp(-reflectionHeight / max(ReflectionFadeHeight, 0.01));
+    fade *= exp(-max(length(viewPos) - 3.5, 0.0) * 0.09);
+    vec3 tint = vec3(0.36, 0.42, 0.50);
+    return vec4(mix(color.rgb, tint, 0.22), color.a * ReflectionOpacity * fade * ReflectionStrength);
+}
 
 // Textures use RGBA uploads; lighting is evaluated in linear space.
 vec3 linearColor(vec3 c) {
@@ -83,10 +101,78 @@ vec3 surfaceNormal() {
     map.z = max(map.z, 0.05);
     return normalize(mat3(t * inversesqrt(length2), b * inversesqrt(length2), n) * normalize(map));
 }
+float luminance(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }
+vec3 authoredNormal(bool crystal) {
+    vec3 n = normalize(viewNormal);
+    vec3 dx = dFdx(viewPos), dy = dFdy(viewPos);
+    vec2 ux = dFdx(texCoord0), uy = dFdy(texCoord0);
+    float det = ux.x * uy.y - ux.y * uy.x;
+    if (abs(det) < 1e-12) return n;
+    vec3 tangent = (dx * uy.y - dy * ux.y) / det;
+    tangent = normalize(tangent - n * dot(tangent, n));
+    vec3 b = cross(n, tangent);
+    b *= sign(dot(b, (dy * ux.x - dx * uy.x) / det));
+    vec3 map = texture(NormalTexture, texCoord0).rgb * 2.0 - 1.0;
+    if (!crystal) map.z = 1.0;
+    return normalize(mat3(tangent,b,n) * map);
+}
+vec3 authoredColor(vec4 diffuse) {
+    vec3 d = linearColor(diffuse.rgb);
+    if (SurfaceKind == 4) return d;
+    // Directions in the model's right-handed render coordinates.
+    vec3 localLight = normalize(vec3(-.51331842,.52991927,.67504787));
+    if (SurfaceKind == 3) {
+        vec2 uv = texCoord0;
+        if (localLight.x < 0.0) uv.x = 1.0 - uv.x;
+        float cutoff = .5 - .5 * normalize(localLight.xz).y;
+        float side = float(luminance(texture(SphereTexture, uv).rgb) > cutoff);
+        vec4 shadow = texture(SurfaceDetail, texCoord0);
+        float s = mix(side, shadow.r, shadow.a);
+        float margin = .5/float(textureSize(ToonTexture,0).x);
+        vec3 ramp = linearColor(texture(ToonTexture,vec2(clamp(s,margin,1.0-margin),.75)).rgb);
+        return d * mix(pow(ramp,vec3(SurfaceGamma)),vec3(1),s);
+    }
+    vec3 n = authoredNormal(SurfaceKind == 5);
+    vec2 matcap = n.xy * .5 + .5;
+    if (SurfaceKind == 5) {
+        vec3 k = linearColor(texture(SurfaceDetail, matcap).rgb);
+        vec3 overlay = mix(2.0*d*k, 1.0-2.0*(1.0-d)*(1.0-k), step(.5,d));
+        float ring = luminance(texture(SphereTexture,matcap).rgb);
+        return mix(d,overlay,.5) * (.94 + .34*ring + .18*luminance(texture(EmissionMask,texCoord0).rgb));
+    }
+    vec3 l = normalize(mat3(ModelViewMat) * localLight);
+    vec4 m = texture(SphereTexture, texCoord0);
+    float a = m.g * texture(SurfaceAtlas,texCoord0).r;
+    float s = a > .9 ? 1.0 : (.5+.5*dot(n,l))*clamp(2.0*a,0.0,1.0);
+    float u = .5+s*.5/.6;
+    float band = m.a > .8 ? 3.0 : m.a > .6 ? 0.0 : m.a > .4 ? 2.0 : m.a > .2 ? 1.0 : 4.0;
+    vec3 ramp = linearColor(texture(ToonTexture,vec2(u,.55+.1*band)).rgb);
+    vec3 c = d*((u>1.0 ? vec3(1) : pow(ramp,vec3(SurfaceGamma))) + SurfaceEmission*diffuse.a);
+    vec3 v = normalize(-viewPos);
+    float p = pow(max(dot(n,normalize(l+v)),0.0),SurfaceSpec.x);
+    if (m.r > .9) {
+        c += d*(p*m.b*luminance(linearColor(texture(SurfaceDetail,matcap).rgb))*SurfaceSpec.y);
+    } else {
+        float k = clamp(float(p > 1.01-m.b)*m.r*SurfaceSpec.z,0.0,1.0);
+        c += SurfaceKind == 2 ? k*d*vec3(.12,1.7,1.05) : vec3(k);
+    }
+    return c;
+}
 void main() {
     vec4 tex = HasBaseTexture != 0 ? texture(Sampler0, texCoord0) : vec4(1.0);
     tex = max(tex * TextureTint + TextureAdd, vec4(0.0));
     float alpha = clamp(tex.a * MaterialDiffuse.a, 0.0, 1.0);
+    if (SurfaceKind != 0) {
+        tex = texture(Sampler0,texCoord0);
+        alpha = CoverageMode == 2 ? texture(SurfaceCoverage,texCoord0).a : CoverageMode == 1 ? tex.a : 1.0;
+    }
+    if (MaskPass == 3) {
+        if (alpha < AlphaCutoff || SurfaceKind == 0) discard;
+        vec3 bright = clamp(authoredColor(tex)-.7,0.0,1.0)*alpha;
+        fragColor = vec4(bright, luminance(bright)*(1.0-gl_FragCoord.z));
+        fragData1 = fragData2 = fragData3 = vec4(0);
+        return;
+    }
     if (MaskPass != 0) {
         if (alpha < 0.995) discard;
         float surface = MaterialKind == 1 || MaterialKind == 5 ? 1.0 + BangsReveal : 0.0;
@@ -117,6 +203,23 @@ void main() {
     if (TransparencyPass == 0 && alpha < 0.995) discard;
     if (TransparencyPass == 1 && alpha >= 0.995) discard;
 
+    if (SurfaceKind != 0) {
+        vec3 c = authoredColor(tex);
+        vec2 screenUV = (gl_FragCoord.xy-ViewportOrigin)/ViewportSize;
+        if (HasRimDepth != 0 && (SurfaceKind == 1 || SurfaceKind == 2)) {
+            vec3 n = authoredNormal(false);
+            float z = texture(RimDepth,screenUV+vec2(6.0*n.x/ViewportSize.x,0)).g;
+            float metres = .08/max(length(ModelViewMat[0].xyz),1e-6);
+            float fresnel = pow(clamp(1.0-dot(n,normalize(-viewPos)),0.0,1.0),5.0);
+            c += .4*fresnel*clamp((z+viewPos.z)*metres/.5,0.0,1.0);
+        }
+        c += characterBloom(SurfaceBloom,screenUV).rgb;
+        vec3 mapped = clamp(c*(1.36*c+.047)/(c*(.93*c+.56)+.14),0.0,1.0);
+        fragColor = shadeReflection(vec4(displayColor(mapped),alpha));
+        fragData1 = vec4(normalize(viewNormal)*.5+.5,1);
+        fragData2 = fragData3 = vec4(0);
+        return;
+    }
     vec3 baseColor = max((tex.rgb - .5) * BaseColorContrast + .5, vec3(0));
     if (MaterialKind == 1 && FaceTextureSoftening > 0.0) {
         // Some MMD face textures bake soft nose highlights and cheek shading into albedo.
@@ -198,7 +301,7 @@ void main() {
     }
     float rim = depthRim(geometryNormal, viewDir) * celStep(-0.15, dot(geometryNormal, lightDir));
     color += mix(albedo, vec3(1.0), 0.25) * rim * RimIntensity * MaterialRimStrength * environment;
-    fragColor = vec4(displayColor(color), TransparencyPass == 0 ? 1.0 : alpha);
+    fragColor = shadeReflection(vec4(displayColor(color), TransparencyPass == 0 ? 1.0 : alpha));
     fragData1 = vec4(normal * 0.5 + 0.5, 1.0);
     fragData2 = vec4(0.0, 0.0, 0.0, 1.0);
     fragData3 = vec4(0.0, 0.0, 0.0, 1.0);
