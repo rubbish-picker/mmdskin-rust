@@ -1399,7 +1399,7 @@ impl MmdModel {
 
     /// 设置眼球最大转动角度（弧度）
     pub fn set_eye_max_angle(&mut self, max_angle: f32) {
-        self.eye_max_angle = max_angle.clamp(0.1, 1.0); // 约 5.7° - 57°
+        self.eye_max_angle = max_angle.clamp(0.05, 1.0); // Match the Java model settings range.
     }
 
     /// 启用/禁用眼球追踪
@@ -2458,19 +2458,11 @@ impl MmdModel {
         physics.step_simulation(delta_time, &config);
 
         // 3. 同步物理结果回骨骼（复用内部缓冲区）
-        let dynamic_bone_transforms =
-            physics.get_dynamic_bone_transforms(&self.physics_bone_transforms_buf);
-
-        for &(bone_idx, transform) in dynamic_bone_transforms {
-            self.bone_manager
-                .set_global_transform_physics(bone_idx, transform);
-        }
+        physics.sync_bone_hierarchy(&mut self.bone_manager);
 
         let physics_bone_indices = physics.get_dynamic_bone_indices();
         self.bone_manager
             .set_physics_bone_indices(physics_bone_indices);
-        self.bone_manager
-            .update_non_physics_children(physics_bone_indices);
 
         // 归还所有权
         self.physics = Some(physics);

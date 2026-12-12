@@ -88,7 +88,7 @@ static void bt_to_mat4(const btTransform& t, float* m) {
 
 /* ===== 物理世界 ===== */
 
-// 运动学-动态碰撞过滤回调（宽相阶段拦截，解决头发穿透胸部抖动）
+// Keep authored group masks. Only two bone-following bodies can skip collision.
 struct KinematicDynamicFilter : public btOverlapFilterCallback {
     bool needBroadphaseCollision(btBroadphaseProxy* proxy0, btBroadphaseProxy* proxy1) const override {
         bool collides = (proxy0->m_collisionFilterGroup & proxy1->m_collisionFilterMask) != 0;
@@ -101,7 +101,7 @@ struct KinematicDynamicFilter : public btOverlapFilterCallback {
 
         bool k0 = obj0->isKinematicObject();
         bool k1 = obj1->isKinematicObject();
-        if (k0 != k1) return false;
+        if (k0 && k1) return false;
 
         return true;
     }
@@ -291,7 +291,7 @@ void bw_rigid_body_set_transform(BW_RigidBody* rb, const float* matrix4x4) {
     if (!rb || !matrix4x4) return;
     btRigidBody* body = (btRigidBody*)rb;
     btTransform t = mat4_to_bt(matrix4x4);
-    body->setWorldTransform(t);
+    body->setCenterOfMassTransform(t);
     body->getMotionState()->setWorldTransform(t);
 }
 

@@ -1,13 +1,14 @@
 package com.shiroha.mmdskin.player.runtime;
 
 import com.shiroha.mmdskin.NativeFunc;
+import com.shiroha.mmdskin.player.animation.AirborneAnimation;
 
 import java.nio.ByteBuffer;
 
 public class EntityAnimState {
 
     public enum State {
-        Idle("idle"), Walk("walk"), Sprint("sprint"), Air("air"),
+        Idle("idle"), Walk("walk"), Sprint("sprint"), Air("air"), Jump("jump"), Land("land"),
         OnClimbable("onClimbable"), OnClimbableUp("onClimbableUp"), OnClimbableDown("onClimbableDown"),
         Swim("swim"), Ride("ride"), Ridden("ridden"), Driven("driven"),
         Sleep("sleep"), ElytraFly("elytraFly"), Die("die"),
@@ -35,6 +36,7 @@ public class EntityAnimState {
     public String[] layerExitStacks;
     public String[] layerLoopStacks;
     public boolean layer1BoneMaskSet;
+    public final AirborneAnimation airborne = new AirborneAnimation();
 
     public EntityAnimState(int layerCount) {
         NativeFunc nf = NativeFunc.GetInst();
@@ -54,6 +56,7 @@ public class EntityAnimState {
     }
 
     public void invalidateStateLayers() {
+        airborne.reset();
         for (int i = 0; i < stateLayers.length; i++) {
             stateLayers[i] = null;
             layerPhases[i] = AnimPhase.NONE;

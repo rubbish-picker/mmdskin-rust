@@ -37,9 +37,11 @@ pub struct MMDPhysics {
     dynamic_bone_indices: HashSet<usize>,
     /// 动态骨骼变换结果缓冲区（复用内存）
     dynamic_bone_buf: Vec<(usize, Mat4)>,
+    body_for_bone: Vec<Option<usize>>,
 
     /// 上一帧模型世界位置（用于计算移动速度实现惯性）
     prev_model_position: Option<Vec3>,
+    prev_model_velocity: Vec3,
 }
 
 impl MMDPhysics {
@@ -64,7 +66,9 @@ impl MMDPhysics {
             max_substep_count: config.max_substep_count,
             dynamic_bone_indices: HashSet::new(),
             dynamic_bone_buf: Vec::new(),
+            body_for_bone: Vec::new(),
             prev_model_position: None,
+            prev_model_velocity: Vec3::ZERO,
         })
     }
 
@@ -170,6 +174,14 @@ impl MMDPhysics {
         // 预分配动态骨骼缓冲区
         self.dynamic_bone_buf
             .reserve(self.dynamic_bone_indices.len());
+        self.body_for_bone = vec![None; bone_transforms.len()];
+        for (index, body) in self.rigid_bodies.iter().enumerate() {
+            if body.physics_mode != PhysicsMode::FollowBone && body.bone_index >= 0 {
+                if let Some(slot) = self.body_for_bone.get_mut(body.bone_index as usize) {
+                    *slot = Some(index);
+                }
+            }
+        }
 
         self.world.set_kinematic_filter(config.kinematic_filter);
 
@@ -218,9 +230,7 @@ impl MMDPhysics {
     ///
     /// 原理：物理在模型局部空间运行，角色世界移动对物理不可见。
     /// 第一步：同步 FollowBone 刚体到骨骼位置。
-    /// 第二步：计算模型世界速度，转换到物理空间后取反，
-    ///        对动态刚体施加 F = m * (-v_local) / dt，
-    ///        产生与移动方向相反的惯性力（头发/裙子自然后拽）。
+    /// 第二步：由速度变化计算惯性加速度。匀速移动不应每帧继续加速衣物。
     pub fn sync_bodies_with_model_velocity(
         &mut self,
         bone_transforms: &[Mat4],
@@ -238,19 +248,21 @@ impl MMDPhysics {
             Vec3::ZERO
         };
         self.prev_model_position = Some(curr_pos);
+        let velocity_delta = model_velocity - self.prev_model_velocity;
+        self.prev_model_velocity = model_velocity;
 
         // 第一步：同步运动学刚体位置
         self.sync_bodies(bone_transforms);
 
         // 第二步：给动态刚体施加惯性力
-        if config.inertia_strength > 0.0 && model_velocity.length_squared() > 1e-8 {
-            // 钳制世界速度（20 blocks/s 覆盖疾跑+速度药水，超出视为传送）
-            let speed_sq = model_velocity.length_squared();
+        if config.inertia_strength > 0.0 && velocity_delta.length_squared() > 1e-8 {
+            // Limit discontinuous velocity changes before converting to local acceleration.
+            let speed_sq = velocity_delta.length_squared();
             let max_speed = 20.0_f32;
             let world_vel = if speed_sq > max_speed * max_speed {
-                model_velocity * (max_speed / speed_sq.sqrt())
+                velocity_delta * (max_speed / speed_sq.sqrt())
             } else {
-                model_velocity
+                velocity_delta
             };
 
             // 世界速度 → 模型局部空间（R^T * v_world）
@@ -264,11 +276,8 @@ impl MMDPhysics {
                 local_vel.z * config.inertia_strength,
             );
 
-            // 最大加速度 = max_linear_velocity * physics_fps
-            // 确保单个物理子步内速度增量不超过 max_linear_velocity
-            let max_accel = config.max_linear_velocity * self.fps;
-
-            // F = m * v / dt，再钳制力大小防止衣服拉伸
+            // Apply the frame's velocity change once. A force would be discarded by
+            // Bullet on render frames with no fixed substep, making inertia FPS dependent.
             for rb_data in &self.rigid_bodies {
                 if rb_data.physics_mode == PhysicsMode::FollowBone {
                     continue;
@@ -276,14 +285,8 @@ impl MMDPhysics {
                 if let Some(ref body) = rb_data.bullet_body {
                     let mass = body.get_mass();
                     if mass > 0.0 {
-                        let mut force = inertia_vel * mass / dt;
-                        // 钳制力：限制加速度上限
-                        let max_force = max_accel * mass;
-                        let force_sq = force.length_squared();
-                        if force_sq > max_force * max_force {
-                            force *= max_force / force_sq.sqrt();
-                        }
-                        body.apply_central_force(force.x, force.y, force.z);
+                        let velocity = body.get_linear_velocity() + inertia_vel;
+                        body.set_linear_velocity(velocity.x, velocity.y, velocity.z);
                     }
                 }
             }
@@ -365,6 +368,8 @@ impl MMDPhysics {
     ///
     /// 在骨骼初始姿态确定后调用，将所有刚体设置到正确的初始位置（左手空间）。
     pub fn initialize(&mut self, bone_transforms: &[Mat4]) {
+        self.prev_model_position = None;
+        self.prev_model_velocity = Vec3::ZERO;
         for rb_data in &self.rigid_bodies {
             let bone_idx = rb_data.bone_index;
             if bone_idx < 0 || (bone_idx as usize) >= bone_transforms.len() {
@@ -385,6 +390,7 @@ impl MMDPhysics {
     /// 重置物理系统
     pub fn reset(&mut self) {
         self.prev_model_position = None;
+        self.prev_model_velocity = Vec3::ZERO;
         for rb_data in &self.rigid_bodies {
             if let Some(ref body) = rb_data.bullet_body {
                 body.set_transform(rb_data.initial_transform);
@@ -450,6 +456,21 @@ impl MMDPhysics {
         &self.dynamic_bone_indices
     }
 
+    pub fn sync_bone_hierarchy(&self, bones: &mut crate::skeleton::BoneSet) {
+        bones.apply_physics_transforms(|index, animated| {
+            let body_index = self.body_for_bone.get(index).copied().flatten()?;
+            let rb = &self.rigid_bodies[body_index];
+            let body = rb.bullet_body.as_ref()?;
+            let physical = match rb.physics_mode {
+                PhysicsMode::Physics => rb.compute_bone_matrix(body.get_transform()),
+                PhysicsMode::PhysicsWithBone => rb.compute_bone_matrix_rotation_only(
+                    body.get_transform(), super::inv_z(animated).w_axis.truncate()),
+                PhysicsMode::FollowBone => return None,
+            };
+            Some(super::inv_z(physical))
+        });
+    }
+
     /// 获取 C++ 侧存活对象计数（调试用）
     pub fn alloc_stats() -> bullet_ffi::BulletAllocStats {
         bullet_ffi::get_alloc_stats()
@@ -482,5 +503,90 @@ impl Drop for MMDPhysics {
                 stats.constraints, stats.motion_states
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod regression_tests {
+    use super::*;
+    use super::super::bullet_ffi::{BulletRigidBody, BulletShape, RigidBodyInfo};
+
+    #[test]
+    fn rotation_only_hair_collider_follows_animated_anchor() {
+        use mmd::pmx::rigid_body::{RigidBodyMode, RigidBodyShape};
+        for fps in [30, 60, 120] {
+            let mut physics = MMDPhysics::new().unwrap();
+            let rest = Mat4::from_translation(Vec3::new(0.0, 10.0, 2.0));
+            let raw = PmxRigidBody {
+                local_name: "hair root".into(), universal_name: String::new(), bone_index: 0,
+                group: 1, un_collision_group_flag: 0, shape: RigidBodyShape::Sphere,
+                size: [0.5; 3], position: [0.0, 9.0, -2.5], rotation: [0.2, 0.0, 0.0], mass: 1.0,
+                move_attenuation: 0.1, rotation_attenuation: 0.1, repulsion: 0.0,
+                friction: 0.0, mode: RigidBodyMode::DynamicWithBonePosition,
+            };
+            physics.build_physics(&[raw], &[], &[rest]);
+            physics.initialize(&[rest]);
+            for frame in 0..fps * 3 {
+                let t = frame as f32 / fps as f32;
+                let animated = Mat4::from_translation(Vec3::new(t.sin(), 10.0 + (t * 12.0).sin() * 0.3, 2.0));
+                physics.step_simulation(1.0 / fps as f32, &PhysicsConfig::default());
+                let bone = physics.get_dynamic_bone_transforms(&[animated])[0].1;
+                assert!((bone.w_axis - animated.w_axis).length() < 1e-5);
+                let rb = &physics.rigid_bodies[0];
+                let body = rb.bullet_body.as_ref().unwrap().get_transform();
+                let expected = rb.compute_body_matrix(super::super::inv_z(bone));
+                assert!((body.w_axis - expected.w_axis).length() < 1e-4,
+                    "{fps} FPS: collider separated from visible hair anchor");
+            }
+        }
+    }
+
+    #[test]
+    fn constant_translation_does_not_continuously_accelerate_cloth() {
+        use mmd::pmx::rigid_body::{RigidBodyMode, RigidBodyShape};
+        for fps in [30, 60, 120] {
+            let mut physics = MMDPhysics::new().unwrap();
+            let raw = PmxRigidBody {
+                local_name: "cloth".into(), universal_name: String::new(), bone_index: -1,
+                group: 1, un_collision_group_flag: u16::MAX, shape: RigidBodyShape::Sphere,
+                size: [0.5; 3], position: [0.0; 3], rotation: [0.0; 3], mass: 1.0,
+                move_attenuation: 0.0, rotation_attenuation: 0.0, repulsion: 0.0,
+                friction: 0.0, mode: RigidBodyMode::Dynamic,
+            };
+            physics.build_physics(&[raw], &[], &[]);
+            physics.set_gravity(0.0, 0.0, 0.0);
+            let config = PhysicsConfig { inertia_strength: 0.5, ..Default::default() };
+            for frame in 0..=fps * 2 {
+                let pos = Mat4::from_translation(Vec3::new(frame as f32 / fps as f32, 0.0, 0.0));
+                physics.sync_bodies_with_model_velocity(&[], 1.0 / fps as f32, pos, &config);
+                physics.step_simulation(1.0 / fps as f32, &config);
+            }
+            let velocity = physics.rigid_bodies[0].bullet_body.as_ref().unwrap().get_linear_velocity();
+            assert!((velocity.x + 0.5).abs() < 0.01, "{fps} FPS: {velocity:?}");
+        }
+    }
+
+    #[test]
+    fn enabled_filter_keeps_dynamic_body_on_kinematic_surface() {
+        let world = BulletWorld::new(0.0, -9.8, 0.0).unwrap();
+        let floor_shape = BulletShape::r#box(5.0, 0.5, 5.0).unwrap();
+        let ball_shape = BulletShape::sphere(0.5).unwrap();
+        let make = |kinematic, position| RigidBodyInfo {
+            mass: if kinematic { 0.0 } else { 1.0 }, linear_damping: 0.0,
+            angular_damping: 0.0, friction: 0.5, restitution: 0.0,
+            additional_damping: false, is_kinematic: kinematic,
+            disable_deactivation: true, no_contact_response: false,
+            initial_transform: Mat4::from_translation(position),
+        };
+        let floor = BulletRigidBody::new(&make(true, Vec3::ZERO), &floor_shape).unwrap();
+        let ball = BulletRigidBody::new(&make(false, Vec3::new(0.0, 3.0, 0.0)), &ball_shape).unwrap();
+        world.set_kinematic_filter(true);
+        world.add_rigid_body(&floor, 1, 2);
+        world.add_rigid_body(&ball, 2, 1);
+        for _ in 0..180 { world.step(1.0 / 60.0, 1, 1.0 / 60.0); }
+        let y = ball.get_position().y;
+        world.remove_rigid_body(&ball);
+        world.remove_rigid_body(&floor);
+        assert!((0.95..1.05).contains(&y), "Dynamic body fell through body collider: y={y}");
     }
 }

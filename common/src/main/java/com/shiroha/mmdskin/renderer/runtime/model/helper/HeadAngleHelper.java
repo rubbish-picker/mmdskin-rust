@@ -23,7 +23,7 @@ public final class HeadAngleHelper {
 
         float headAngleX = Mth.clamp(entity.getXRot(), -MAX_PITCH, MAX_PITCH);
 
-        float headYaw = Mth.lerp(tickDelta, entity.yHeadRotO, entity.yHeadRot);
+        float headYaw = Mth.rotLerp(tickDelta, entity.yHeadRotO, entity.yHeadRot);
         float headAngleY = (entityYaw - headYaw) % 360.0f;
 
         if (headAngleY < -180.0f) {

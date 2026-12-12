@@ -34,9 +34,9 @@ public class ConfigData {
     public int animationLodFarUpdateInterval = 4;
 
     public boolean toonRenderingEnabled = false;
-    public int toonLevels = 4;
+    public int toonLevels = 2;
     public float toonRimPower = 5.6f;
-    public float toonRimIntensity = 0.02f;
+    public float toonRimIntensity = 0.12f;
     public float toonShadowR = 0.78f;
     public float toonShadowG = 0.84f;
     public float toonShadowB = 0.94f;

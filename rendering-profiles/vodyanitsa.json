@@ -1,0 +1,319 @@
+{
+  "version": 1,
+  "headBone": "頭",
+  "materials": {
+    "颜": {
+      "type": "face",
+      "celLevels": 2,
+      "faceNormalFlatten": 0.9,
+      "faceTextureSoftening": 0.55,
+      "faceSkinColor": [0.97, 0.89, 0.86],
+      "faceShadowColor": [0.98, 0.90, 0.90],
+      "toonStrength": 0,
+      "shadowStrength": 0.18,
+      "outlineScale": 0.6
+    },
+    "颜2": {
+      "type": "face",
+      "celLevels": 2,
+      "faceNormalFlatten": 0.9,
+      "faceTextureSoftening": 0.55,
+      "faceSkinColor": [0.97, 0.89, 0.86],
+      "faceShadowColor": [0.98, 0.90, 0.90],
+      "toonStrength": 0,
+      "shadowStrength": 0.18,
+      "outlineScale": 0.6
+    },
+    "睫眉": {
+      "type": "eye",
+      "bangsReveal": 0.08,
+      "toonStrength": 0,
+      "outlineScale": 0
+    },
+    "目": {
+      "type": "eye",
+      "bangsReveal": 1,
+      "toonStrength": 0,
+      "outlineScale": 0,
+      "eyeShadeStrength": 0.18
+    },
+    "瞳": {
+      "type": "eye",
+      "bangsReveal": 1,
+      "toonStrength": 0,
+      "outlineScale": 0,
+      "eyeShadeStrength": 0.18
+    },
+    "目光": {
+      "type": "eye",
+      "toonStrength": 0,
+      "outlineScale": 0,
+      "opacity": 0.6
+    },
+    "目光2": {
+      "type": "eye",
+      "toonStrength": 0,
+      "outlineScale": 0,
+      "opacity": 0.7
+    },
+    "白目": {
+      "type": "eye",
+      "bangsReveal": 0.35,
+      "toonStrength": 0,
+      "outlineScale": 0
+    },
+    "口舌": {
+      "type": "eye",
+      "toonStrength": 0,
+      "outlineScale": 0
+    },
+    "齿": {
+      "type": "eye",
+      "toonStrength": 0,
+      "outlineScale": 0
+    },
+    "星目": {
+      "type": "eye",
+      "toonStrength": 0,
+      "outlineScale": 0
+    },
+    "照れ": {
+      "type": "eye",
+      "toonStrength": 0,
+      "outlineScale": 0
+    },
+    "前髮": {
+      "type": "hair",
+      "toonStrength": 0.35,
+      "shadowStrength": 0.65,
+      "sphereStrength": 0.18,
+      "outlineScale": 1.1,
+      "bangsOpacity": 0.9,
+      "specularStrength": 0.035
+    },
+    "髮": {
+      "type": "hair",
+      "toonStrength": 0.35,
+      "shadowStrength": 0.65,
+      "sphereStrength": 0.18,
+      "outlineScale": 1.1,
+      "specularStrength": 0.035
+    },
+    "髮+": {
+      "type": "hair",
+      "toonStrength": 0.35,
+      "shadowStrength": 0.65,
+      "sphereStrength": 0.1,
+      "outlineScale": 1.1,
+      "depthBias": -1,
+      "specularStrength": 0.035
+    },
+    "肌": {
+      "type": "skin",
+      "toonStrength": 0.3,
+      "shadowStrength": 0.3,
+      "outlineScale": 0.7
+    },
+    "足": {
+      "type": "skin",
+      "toonStrength": 0.3,
+      "shadowStrength": 0.3,
+      "outlineScale": 0.7
+    },
+    "尾_肌": {
+      "type": "skin",
+      "toonStrength": 0.3,
+      "shadowStrength": 0.3,
+      "outlineScale": 0.7
+    },
+    "饰": {
+      "type": "metal",
+      "toonStrength": 0.4,
+      "shadowStrength": 0.65,
+      "sphereStrength": 0.25,
+      "specularStrength": 0.22
+    },
+    "饰2": {
+      "type": "metal",
+      "toonStrength": 0.4,
+      "shadowStrength": 0.65,
+      "sphereStrength": 0.25,
+      "specularStrength": 0.22,
+      "normalTexture": "normalmap/Avatar_Girl_Catalyst_Vodyanitsa_Tex_Body01_Normalmap.png",
+      "normalEncoding": "rg",
+      "normalStrength": 0.25,
+      "normalGreenSign": -1
+    },
+    "珠": {
+      "type": "metal",
+      "toonStrength": 0.4,
+      "shadowStrength": 0.65,
+      "sphereStrength": 0.25,
+      "specularStrength": 0.22
+    },
+    "宝石": {
+      "type": "metal",
+      "toonStrength": 0.4,
+      "shadowStrength": 0.65,
+      "sphereStrength": 0.25,
+      "specularStrength": 0.22,
+      "normalTexture": "normalmap/Avatar_Girl_Catalyst_Vodyanitsa_Tex_Body01_Normalmap.png",
+      "normalEncoding": "rg",
+      "normalStrength": 0.25,
+      "normalGreenSign": -1
+    },
+    "结晶": {
+      "type": "metal",
+      "toonStrength": 0.4,
+      "shadowStrength": 0.65,
+      "sphereStrength": 0.25,
+      "specularStrength": 0.22,
+      "normalTexture": "normalmap/Avatar_Girl_Catalyst_Vodyanitsa_Tex_Body01_Normalmap.png",
+      "normalEncoding": "rg",
+      "normalStrength": 0.25,
+      "normalGreenSign": -1
+    },
+    "麦克风1": {
+      "type": "metal",
+      "toonStrength": 0.4,
+      "shadowStrength": 0.65,
+      "sphereStrength": 0.25,
+      "specularStrength": 0.22,
+      "normalTexture": "normalmap/Avatar_Girl_Catalyst_Vodyanitsa_Tex_Body01_Normalmap.png",
+      "normalEncoding": "rg",
+      "normalStrength": 0.25,
+      "normalGreenSign": -1
+    },
+    "麦克风1宝石": {
+      "type": "metal",
+      "toonStrength": 0.4,
+      "shadowStrength": 0.65,
+      "sphereStrength": 0.25,
+      "specularStrength": 0.22,
+      "normalTexture": "normalmap/Avatar_Girl_Catalyst_Vodyanitsa_Tex_Body01_Normalmap.png",
+      "normalEncoding": "rg",
+      "normalStrength": 0.25,
+      "normalGreenSign": -1
+    },
+    "麦克风2": {
+      "type": "metal",
+      "toonStrength": 0.4,
+      "shadowStrength": 0.65,
+      "sphereStrength": 0.25,
+      "specularStrength": 0.22
+    },
+    "尾_饰": {
+      "type": "metal",
+      "toonStrength": 0.4,
+      "shadowStrength": 0.65,
+      "sphereStrength": 0.25,
+      "specularStrength": 0.22
+    },
+    "尾_结晶": {
+      "type": "metal",
+      "toonStrength": 0.4,
+      "shadowStrength": 0.65,
+      "sphereStrength": 0.25,
+      "specularStrength": 0.22
+    },
+    "体": {
+      "type": "fabric",
+      "toonStrength": 0.45,
+      "shadowStrength": 0.65,
+      "sphereStrength": 0.18,
+      "normalTexture": "normalmap/Avatar_Girl_Catalyst_Vodyanitsa_Tex_Body01_Normalmap.png",
+      "normalEncoding": "rg",
+      "normalStrength": 0.25,
+      "normalGreenSign": -1
+    },
+    "袖": {
+      "type": "fabric",
+      "toonStrength": 0.45,
+      "shadowStrength": 0.65,
+      "sphereStrength": 0.18
+    },
+    "鞋": {
+      "type": "fabric",
+      "toonStrength": 0.45,
+      "shadowStrength": 0.65,
+      "sphereStrength": 0.18,
+      "normalTexture": "normalmap/Avatar_Girl_Catalyst_Vodyanitsa_Tex_Body01_Normalmap.png",
+      "normalEncoding": "rg",
+      "normalStrength": 0.25,
+      "normalGreenSign": -1
+    },
+    "裙": {
+      "type": "fabric",
+      "toonStrength": 0.45,
+      "shadowStrength": 0.65,
+      "sphereStrength": 0.18,
+      "doubleSided": false
+    },
+    "裙2": {
+      "type": "fabric",
+      "toonStrength": 0.45,
+      "shadowStrength": 0.65,
+      "sphereStrength": 0.18,
+      "normalTexture": "normalmap/Avatar_Girl_Catalyst_Vodyanitsa_Tex_Body01_Normalmap.png",
+      "normalEncoding": "rg",
+      "normalStrength": 0.25,
+      "normalGreenSign": -1,
+      "doubleSided": false
+    },
+    "裙内": {
+      "type": "fabric",
+      "toonStrength": 0.45,
+      "shadowStrength": 0.65,
+      "sphereStrength": 0.18
+    },
+    "裙2内": {
+      "type": "fabric",
+      "toonStrength": 0.45,
+      "shadowStrength": 0.65,
+      "sphereStrength": 0.18,
+      "normalTexture": "normalmap/Avatar_Girl_Catalyst_Vodyanitsa_Tex_Body01_Normalmap.png",
+      "normalEncoding": "rg",
+      "normalStrength": 0.25,
+      "normalGreenSign": -1
+    },
+    "裙2+": {
+      "type": "fabric",
+      "toonStrength": 0.45,
+      "shadowStrength": 0.65,
+      "sphereStrength": 0.18,
+      "depthBias": -1,
+      "doubleSided": false
+    },
+    "裙2内+": {
+      "type": "fabric",
+      "toonStrength": 0.45,
+      "shadowStrength": 0.65,
+      "sphereStrength": 0.18,
+      "depthBias": -1
+    },
+    "裙饰": {
+      "type": "fabric",
+      "toonStrength": 0.45,
+      "shadowStrength": 0.65,
+      "sphereStrength": 0.18
+    },
+    "裙饰2": {
+      "type": "fabric",
+      "toonStrength": 0.45,
+      "shadowStrength": 0.65,
+      "sphereStrength": 0.18
+    },
+    "尾": {
+      "type": "fabric",
+      "toonStrength": 0.45,
+      "shadowStrength": 0.65,
+      "sphereStrength": 0.18
+    },
+    "尾_裙": {
+      "type": "fabric",
+      "toonStrength": 0.45,
+      "shadowStrength": 0.65,
+      "sphereStrength": 0.18
+    }
+  }
+}

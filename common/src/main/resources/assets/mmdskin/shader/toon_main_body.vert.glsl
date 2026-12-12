@@ -18,7 +18,7 @@ void main() {
     // Position 和 Normal 已经是蒙皮后的数据（由 Rust 引擎计算）
     vec4 viewPosition = ModelViewMat * vec4(Position, 1.0);
 
-    mat3 normalMatrix = mat3(ModelViewMat);
+    mat3 normalMatrix = transpose(inverse(mat3(ModelViewMat)));
     vec3 transformedNormal = normalMatrix * Normal;
 
     viewNormal = normalize(transformedNormal);

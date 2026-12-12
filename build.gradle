@@ -13,7 +13,7 @@ allprojects {
 	apply plugin: 'architectury-plugin'
 	
 	group = maven_group
-	version = '1.0.5-1.21.1-2'
+version = '1.0.5-1.21.1-render.6'
 	
 	repositories {
 		maven { url = 'https://maven.architectury.dev/' }

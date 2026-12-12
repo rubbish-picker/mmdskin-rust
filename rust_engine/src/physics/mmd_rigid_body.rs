@@ -20,6 +20,26 @@ pub enum PhysicsMode {
     PhysicsWithBone,
 }
 
+#[cfg(test)]
+mod collision_mask_tests {
+    use super::*;
+    #[test]
+    fn pmx_target_groups_match_bullet_without_inversion() {
+        let mut raw = PmxRigidBody {
+            local_name: "hair".into(), universal_name: String::new(), bone_index: -1,
+            group: 1, un_collision_group_flag: 0, shape: RigidBodyShape::Sphere,
+            size: [1.0; 3], position: [0.0; 3], rotation: [0.0; 3], mass: 1.0,
+            move_attenuation: 0.0, rotation_attenuation: 0.0, repulsion: 0.0,
+            friction: 0.5, mode: RigidBodyMode::Dynamic,
+        };
+        assert_eq!(MmdRigidBodyData::from_pmx(&raw, None).group_mask, 0);
+        raw.un_collision_group_flag = 0b0101;
+        let mask = MmdRigidBodyData::from_pmx(&raw, None).group_mask;
+        assert_eq!(mask & 0b1010, 0);
+        assert_ne!(mask & 1, 0); // Body group 0 must still collide.
+    }
+}
+
 impl From<RigidBodyMode> for PhysicsMode {
     fn from(mode: RigidBodyMode) -> Self {
         match mode {
@@ -95,6 +115,8 @@ impl MmdRigidBodyData {
             bone_index: pmx_rb.bone_index,
             physics_mode,
             group: pmx_rb.group,
+            // Despite the parser field name, PMX stores the Bullet target mask directly.
+            // Matches Three.js MMDParser groupTarget -> MMDPhysics addRigidBody.
             group_mask: pmx_rb.un_collision_group_flag,
             body_offset_matrix,
             body_offset_matrix_inverse,
@@ -165,6 +187,13 @@ impl MmdRigidBodyData {
         result.w_axis.x = bone_position.x;
         result.w_axis.y = bone_position.y;
         result.w_axis.z = bone_position.z;
+        // PMX mode 2 retains the animated anchor. The collision body must occupy
+        // the same place as the rendered bone, including its rotated body offset.
+        // Otherwise hair collides at an old simulated position while its mesh is
+        // translated back to the head every frame.
+        if let Some(body) = &self.bullet_body {
+            body.set_transform(self.compute_body_matrix(result));
+        }
         result
     }
 }

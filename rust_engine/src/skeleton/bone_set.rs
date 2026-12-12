@@ -646,6 +646,30 @@ impl BoneSet {
         }
     }
 
+    /// Apply physics parent-first. Mode-2 children retain their local anchor,
+    /// not the stale world position from before their parent was simulated.
+    pub fn apply_physics_transforms(&mut self, mut transform: impl FnMut(usize, Mat4) -> Option<Mat4>) {
+        self.propagation_stack.clear();
+        for i in (0..self.links.len()).rev() {
+            let parent = self.links[i].parent_index;
+            if parent < 0 || parent as usize >= self.links.len() {
+                self.propagation_stack.push(i);
+            }
+        }
+        while let Some(index) = self.propagation_stack.pop() {
+            let parent = self.links[index].parent_index;
+            if parent >= 0 && (parent as usize) < self.links.len() {
+                self.links[index].local_to_world = self.links[parent as usize].local_to_world
+                    * self.links[index].local_to_parent;
+            }
+            let animated = self.links[index].local_to_world;
+            if let Some(physical) = transform(index, animated) {
+                self.set_global_transform_physics(index, physical);
+            }
+            self.push_children_reverse(index);
+        }
+    }
+
     /// 设置骨骼的物理变换
     pub fn set_bone_physics_transform(&mut self, index: usize, position: Vec3, rotation: Quat) {
         if index >= self.links.len() {
@@ -819,6 +843,25 @@ mod tests {
             bones.get_bone(2).expect("leaf bone").position(),
             Vec3::new(2.0, 2.0, 0.0),
         );
+    }
+
+    #[test]
+    fn physics_child_anchor_follows_rotated_parent_even_when_indices_are_reversed() {
+        let mut bones = BoneSet::new();
+        bones.add_bone(make_bone("tip", 1, Vec3::new(0.0, 2.0, 0.0)));
+        bones.add_bone(make_bone("root", -1, Vec3::ZERO));
+        bones.add_bone(make_bone("decoration", 0, Vec3::new(0.0, 3.0, 0.0)));
+        bones.build_hierarchy();
+        bones.apply_physics_transforms(|i, animated| {
+            if i == 1 {
+                Some(Mat4::from_rotation_z(std::f32::consts::FRAC_PI_2))
+            } else if i == 0 {
+                assert_vec3_approx_eq(animated.w_axis.truncate(), Vec3::new(-2.0, 0.0, 0.0));
+                Some(Mat4::from_translation(animated.w_axis.truncate()))
+            } else { None }
+        });
+        assert_vec3_approx_eq(bones.get_global_transform(2).w_axis.truncate(), Vec3::new(-2.0, 1.0, 0.0));
+        assert!((bones.link(0).unwrap().local_to_parent.w_axis.truncate().length() - 2.0).abs() < 1e-5);
     }
 
     #[test]

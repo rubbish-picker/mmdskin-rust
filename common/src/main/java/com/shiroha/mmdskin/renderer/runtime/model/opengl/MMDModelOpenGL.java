@@ -192,6 +192,8 @@ public class MMDModelOpenGL extends AbstractMMDModel {
         return getEffectiveMaterialAlpha(materialIndex, baseAlpha);
     }
 
+    ByteBuffer materialMorphs() { return materialMorphResultsByteBuffer; }
+
     long nativeUpdateRevisionValue() {
         return getNativeUpdateRevision();
     }

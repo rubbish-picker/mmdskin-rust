@@ -99,6 +99,11 @@ public abstract class AbstractMMDModel implements IMMDModel {
     }
 
     @Override
+    public void setLayerSpeed(long layer, float speed) {
+        if (model != 0) getNf().SetLayerSpeed(model, layer, speed);
+    }
+
+    @Override
     public void resetPhysics() {
         if (model != 0) getNf().ResetModelPhysics(model);
     }

@@ -67,6 +67,8 @@ final class MMDModelOpenGLFactory {
         FloatBuffer light0Buff = null;
         FloatBuffer light1Buff = null;
         ByteBuffer matMorphResultsByteBuf = null;
+        List<String> texKeys = new ArrayList<>();
+        List<ByteBuffer> allocatedBuffers = new ArrayList<>();
 
         try {
             vertexArrayObject = GL46C.glGenVertexArrays();
@@ -80,11 +82,17 @@ final class MMDModelOpenGLFactory {
 
             int vertexCount = (int) nf.GetVertexCount(model);
             ByteBuffer posBuffer = MemoryUtil.memAlloc(vertexCount * 12);
+            allocatedBuffers.add(posBuffer);
             ByteBuffer colorBuffer = MemoryUtil.memAlloc(vertexCount * 16);
+            allocatedBuffers.add(colorBuffer);
             ByteBuffer norBuffer = MemoryUtil.memAlloc(vertexCount * 12);
+            allocatedBuffers.add(norBuffer);
             ByteBuffer uv0Buffer = MemoryUtil.memAlloc(vertexCount * 8);
+            allocatedBuffers.add(uv0Buffer);
             ByteBuffer uv1Buffer = MemoryUtil.memAlloc(vertexCount * 8);
+            allocatedBuffers.add(uv1Buffer);
             ByteBuffer uv2Buffer = MemoryUtil.memAlloc(vertexCount * 8);
+            allocatedBuffers.add(uv2Buffer);
             colorBuffer.order(ByteOrder.LITTLE_ENDIAN);
             uv1Buffer.order(ByteOrder.LITTLE_ENDIAN);
             uv2Buffer.order(ByteOrder.LITTLE_ENDIAN);
@@ -108,7 +116,6 @@ final class MMDModelOpenGLFactory {
                 default -> 0;
             };
 
-            List<String> texKeys = new ArrayList<>();
             MMDMaterial[] mats = new MMDMaterial[(int) nf.GetMaterialCount(model)];
             for (int i = 0; i < mats.length; ++i) {
                 mats[i] = new MMDMaterial();
@@ -125,6 +132,8 @@ final class MMDModelOpenGLFactory {
                     }
                 }
             }
+
+            com.shiroha.mmdskin.renderer.runtime.model.material.ToonMaterialLoader.enrich(nf, model, modelDir, mats, texKeys);
 
             lightMapMaterial = new MMDMaterial();
             String lightMapPath = modelDir + "/lightMap.png";
@@ -235,6 +244,8 @@ final class MMDModelOpenGLFactory {
             return result;
         } catch (Exception e) {
             logger.error("CPU 蒙皮模型创建失败，清理资源: {}", e.getMessage());
+            MMDTextureManager.releaseAll(texKeys);
+            allocatedBuffers.forEach(MemoryUtil::memFree);
 
             if (vertexArrayObject > 0) GL46C.glDeleteVertexArrays(vertexArrayObject);
             if (indexBufferObject > 0) GL46C.glDeleteBuffers(indexBufferObject);

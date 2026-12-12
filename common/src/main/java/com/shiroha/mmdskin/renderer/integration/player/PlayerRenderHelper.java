@@ -6,6 +6,7 @@ import com.shiroha.mmdskin.renderer.integration.ModelPropertyHelper;
 import com.shiroha.mmdskin.renderer.runtime.model.MMDModelManager.Model;
 import net.minecraft.client.player.AbstractClientPlayer;
 import org.joml.Vector3f;
+import net.minecraft.util.Mth;
 
 /**
  * 玩家渲染辅助工具类（提取自 Fabric/Forge Mixin 的公共逻辑）。
@@ -17,7 +18,7 @@ public final class PlayerRenderHelper {
     public static RenderParams calculateRenderParams(AbstractClientPlayer player, Model modelData, float tickDelta) {
         RenderParams params = new RenderParams();
         float vrBodyYaw = FirstPersonManager.vrRuntime().getBodyYawDegrees(player, tickDelta);
-        params.bodyYaw = Float.isFinite(vrBodyYaw) ? vrBodyYaw : player.yBodyRot;
+        params.bodyYaw = Float.isFinite(vrBodyYaw) ? vrBodyYaw : Mth.rotLerp(tickDelta, player.yBodyRotO, player.yBodyRot);
         params.bodyPitch = 0.0f;
         params.translation = new Vector3f(0.0f);
 

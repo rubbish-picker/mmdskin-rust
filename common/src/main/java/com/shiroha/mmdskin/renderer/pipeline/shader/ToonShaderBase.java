@@ -17,6 +17,9 @@ public abstract class ToonShaderBase {
     protected int mainProgram = 0;
     protected int outlineProgram = 0;
     protected boolean initialized = false;
+    private boolean rimLightEnabled;
+    public com.shiroha.mmdskin.renderer.runtime.model.material.ToonMaterialUniforms mainMaterials;
+    public com.shiroha.mmdskin.renderer.runtime.model.material.ToonMaterialUniforms outlineMaterials;
 
     protected static final String MAIN_FRAGMENT_SHADER_BODY =
             AssetsUtil.getAssetsAsString("shader/toon_main_body.frag.glsl");
@@ -79,6 +82,9 @@ public abstract class ToonShaderBase {
             initCommonUniforms();
 
             initCommonAttributes();
+
+            mainMaterials = new com.shiroha.mmdskin.renderer.runtime.model.material.ToonMaterialUniforms(mainProgram);
+            outlineMaterials = new com.shiroha.mmdskin.renderer.runtime.model.material.ToonMaterialUniforms(outlineProgram);
 
             onInitialized();
 
@@ -174,6 +180,7 @@ public abstract class ToonShaderBase {
     }
 
     public void setRimLight(float power, float intensity) {
+        rimLightEnabled = intensity > 0;
         if (rimPowerLocation >= 0) {
             GL46C.glUniform1f(rimPowerLocation, power);
         }
@@ -181,6 +188,8 @@ public abstract class ToonShaderBase {
             GL46C.glUniform1f(rimIntensityLocation, intensity);
         }
     }
+
+    public boolean isRimLightEnabled() { return rimLightEnabled; }
 
     public void setShadowColor(float r, float g, float b) {
         if (shadowColorLocation >= 0) {
@@ -261,6 +270,7 @@ public abstract class ToonShaderBase {
     public boolean isInitialized() { return initialized; }
 
     public void cleanup() {
+        com.shiroha.mmdskin.renderer.runtime.model.material.ToonMaterialRenderer.releaseTargets();
         if (mainProgram > 0) {
             GL46C.glDeleteProgram(mainProgram);
             mainProgram = 0;

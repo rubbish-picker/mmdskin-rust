@@ -101,6 +101,8 @@ public class NativeFunc {
 
     public native void SetLayerLoop(long model, long layer, boolean loop);
 
+    public native void SetLayerSpeed(long model, long layer, float speed);
+
     public native boolean IsLayerAnimationFinished(long model, long layer);
 
     public native boolean SetLayerBoneMask(long model, long layer, String rootBoneName);
@@ -200,6 +202,8 @@ public class NativeFunc {
     public native void SetAllMaterialsVisible(long model, boolean visible);
 
     public native String GetMaterialName(long model, int index);
+
+    public native String GetMaterialRenderInfo(long model, int index);
 
     public native String GetMaterialNames(long model);
 

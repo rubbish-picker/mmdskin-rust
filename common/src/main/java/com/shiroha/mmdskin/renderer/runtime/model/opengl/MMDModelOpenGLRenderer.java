@@ -485,19 +485,10 @@ final class MMDModelOpenGLRenderer {
         RenderSystem.depthMask(false);
         GL46C.glCullFace(GL46C.GL_FRONT);
         RenderSystem.enableCull();
-        SubMeshDrawHelper.drawOutline(
-                target.subMeshDataBuf,
-                target.subMeshCount,
-                target.indexElementSize,
-                target.indexType,
-                materialId -> target.mats[materialId].tex == 0 ? missingTextureId : target.mats[materialId].tex,
-                (materialId, baseAlpha) -> {
-                    MMDMaterial material = target.mats[materialId];
-                    if (material != null && material.isFacialFeature()) {
-                        return 0.0f;
-                    }
-                    return target.effectiveMaterialAlpha(materialId, baseAlpha);
-                });
+        com.shiroha.mmdskin.renderer.runtime.model.material.ToonMaterialRenderer.draw(
+                MMDModelOpenGL.toonShaderCpu, target.mats, target.subMeshDataBuf,
+                target.materialMorphs(), target.subMeshCount, target.indexElementSize,
+                target.indexType, target::effectiveMaterialAlpha, true);
         GL46C.glCullFace(GL46C.GL_BACK);
         RenderSystem.depthMask(true);
 
@@ -532,7 +523,10 @@ final class MMDModelOpenGLRenderer {
         MMDModelOpenGL.toonShaderCpu.setModelViewMatrix(target.modelViewMatBuff);
         ToonRenderHelper.setupToonUniforms(MMDModelOpenGL.toonShaderCpu, lightIntensity, target.light0Direction);
 
-        drawSubMeshes(target, minecraft);
+        com.shiroha.mmdskin.renderer.runtime.model.material.ToonMaterialRenderer.draw(
+                MMDModelOpenGL.toonShaderCpu, target.mats, target.subMeshDataBuf,
+                target.materialMorphs(), target.subMeshCount, target.indexElementSize,
+                target.indexType, target::effectiveMaterialAlpha, false);
 
         if (posLoc != -1) GL46C.glDisableVertexAttribArray(posLoc);
         if (norLoc != -1) GL46C.glDisableVertexAttribArray(norLoc);

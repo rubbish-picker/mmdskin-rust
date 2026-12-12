@@ -319,6 +319,8 @@ public class MMDModelGpuSkinning extends AbstractMMDModel {
                 }
             }
 
+            com.shiroha.mmdskin.renderer.runtime.model.material.ToonMaterialLoader.enrich(nf, model, modelDir, mats, texKeys);
+
             lightMapMaterial = new MMDMaterial();
             String lightMapPath = modelDir + "/lightMap.png";
             MMDTextureManager.Texture mgrTex = MMDTextureManager.GetTexture(lightMapPath);
@@ -579,6 +581,8 @@ public class MMDModelGpuSkinning extends AbstractMMDModel {
     float effectiveMaterialAlpha(int materialIndex, float baseAlpha) {
         return getEffectiveMaterialAlpha(materialIndex, baseAlpha);
     }
+
+    ByteBuffer materialMorphs() { return materialMorphResultsByteBuffer; }
 
     void releaseBaseResources() {
         releaseTextures();

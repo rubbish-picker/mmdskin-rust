@@ -288,7 +288,10 @@ final class MMDModelGpuSkinningRenderer {
 
         long drawTimer = RenderPerformanceProfiler.get().startTimer();
         try {
-            drawAllSubMeshes(target, minecraft);
+            com.shiroha.mmdskin.renderer.runtime.model.material.ToonMaterialRenderer.draw(
+                    MMDModelGpuSkinning.toonShaderCpu, target.mats, target.subMeshDataBuf,
+                    target.materialMorphs(), target.subMeshCount, target.indexElementSize,
+                    target.indexType, target::effectiveMaterialAlpha, false);
         } finally {
             RenderPerformanceProfiler.get().endTimer(RenderPerformanceProfiler.SECTION_DRAW, drawTimer);
         }
@@ -329,19 +332,10 @@ final class MMDModelGpuSkinningRenderer {
             RenderSystem.depthMask(false);
             GL46C.glCullFace(GL46C.GL_FRONT);
             RenderSystem.enableCull();
-            SubMeshDrawHelper.drawOutline(
-                    target.subMeshDataBuf,
-                    target.subMeshCount,
-                    target.indexElementSize,
-                    target.indexType,
-                    materialId -> target.mats[materialId].tex == 0 ? missingTextureId : target.mats[materialId].tex,
-                    (materialId, baseAlpha) -> {
-                        MMDMaterial material = target.mats[materialId];
-                        if (material != null && material.isFacialFeature()) {
-                            return 0.0f;
-                        }
-                        return target.effectiveMaterialAlpha(materialId, baseAlpha);
-                    });
+            com.shiroha.mmdskin.renderer.runtime.model.material.ToonMaterialRenderer.draw(
+                    MMDModelGpuSkinning.toonShaderCpu, target.mats, target.subMeshDataBuf,
+                    target.materialMorphs(), target.subMeshCount, target.indexElementSize,
+                    target.indexType, target::effectiveMaterialAlpha, true);
             GL46C.glCullFace(GL46C.GL_BACK);
             RenderSystem.depthMask(true);
             if (posLoc != -1) GL46C.glDisableVertexAttribArray(posLoc);
